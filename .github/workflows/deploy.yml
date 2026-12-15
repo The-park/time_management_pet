@@ -52,34 +52,60 @@ jobs:
       - name: Install production-only Composer dependencies
         run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress
 
-      - name: Create production-only release artifact
+      - name: Create and validate production-only release artifact
         run: |
+          set -e
           rm -f .env
           rm -rf node_modules
           test ! -f .env
           test ! -d node_modules
-          tar \
-            --exclude='./release.tar.gz' \
-            --exclude='./.git' \
-            --exclude='./.github' \
-            --exclude='./.claude' \
-            --exclude='./tests' \
-            --exclude='./phpunit.xml' \
-            --exclude='./bugs.md' \
-            --exclude='./node_modules' \
-            --exclude='./.env' \
-            --exclude='./.env.*' \
-            --exclude='./auth.json' \
-            --exclude='./public/hot' \
-            --exclude='./storage/*.key' \
-            --exclude='./storage/logs/*.log' \
-            --exclude='./storage/framework/sessions/*' \
-            --exclude='./storage/framework/cache/data/*' \
-            --exclude='./storage/framework/views/*.php' \
-            --exclude='./bootstrap/cache/config.php' \
-            --exclude='./bootstrap/cache/routes-*.php' \
-            --exclude='./bootstrap/cache/events.php' \
-            -czf release.tar.gz .
+
+          RELEASE_DIR="$RUNNER_TEMP/chrono-release"
+          ARCHIVE="$RUNNER_TEMP/chrono-release.tar.gz"
+          rm -rf "$RELEASE_DIR"
+          rm -f "$ARCHIVE"
+          mkdir -p "$RELEASE_DIR"
+
+          # Stage outside the repository, then archive the stable copy. The
+          # archive itself is outside RELEASE_DIR, so tar cannot see it appear.
+          rsync -a \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='.claude/' \
+            --exclude='tests/' \
+            --exclude='phpunit.xml' \
+            --exclude='bugs.md' \
+            --exclude='node_modules/' \
+            --exclude='release.tar.gz' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='auth.json' \
+            --exclude='public/hot' \
+            --exclude='storage/*.key' \
+            --exclude='storage/logs/*.log' \
+            --exclude='storage/framework/sessions/*' \
+            --exclude='storage/framework/cache/data/*' \
+            --exclude='storage/framework/views/*.php' \
+            --exclude='bootstrap/cache/config.php' \
+            --exclude='bootstrap/cache/routes-*.php' \
+            --exclude='bootstrap/cache/events.php' \
+            ./ "$RELEASE_DIR"/
+
+          tar -C "$RELEASE_DIR" -czf "$ARCHIVE" .
+          test -s "$ARCHIVE"
+          tar -tzf "$ARCHIVE" > /dev/null
+
+          for required in artisan vendor/autoload.php public/build/manifest.json database/migrations; do
+            if ! tar -tzf "$ARCHIVE" | grep -q "^./${required}"; then
+              echo "Required production file is missing: ${required}"
+              exit 1
+            fi
+          done
+
+          if tar -tzf "$ARCHIVE" | grep -E '(^|/)(tests|node_modules)(/|$)|(^|/)\.env($|\.)|(^|/)phpunit\.xml$|(^|/)bugs\.md$'; then
+            echo "Forbidden development or environment files found in release artifact."
+            exit 1
+          fi
 
       - name: Copy release artifact via SSH
         uses: appleboy/scp-action@v0.1.7
@@ -88,7 +114,7 @@ jobs:
           username: ${{ secrets.USERNAME }}
           password: ${{ secrets.PASSWORD }}
           port: ${{ secrets.PORT }}
-          source: "release.tar.gz"
+          source: "${{ runner.temp }}/chrono-release.tar.gz"
           target: "/home/taurius/time.tauriustech.com"
 
       - name: Extract, migrate, rebuild caches, and verify production
@@ -105,13 +131,15 @@ jobs:
               echo "Production .env is missing. Refusing to deploy."
               exit 1
             fi
+            test -s chrono-release.tar.gz
+            tar -tzf chrono-release.tar.gz > /dev/null
             php artisan down || true
-            if ! tar -xzf release.tar.gz; then
-              rm -f release.tar.gz
+            if ! tar -xzf chrono-release.tar.gz; then
+              rm -f chrono-release.tar.gz
               php artisan up || true
               exit 1
             fi
-            rm -f release.tar.gz
+            rm -f chrono-release.tar.gz
             if ! php artisan migrate --force; then
               php artisan up || true
               exit 1

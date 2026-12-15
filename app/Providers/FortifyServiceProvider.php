@@ -6,7 +6,6 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
 use App\Models\User;
-use App\Rules\Captcha;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -100,9 +99,8 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perHour(6)->by($key);
         });
 
-        // Contact-form throttle: cap at 5 submissions per hour per IP so a
-        // single bot or angry user can't flood the inbox even if they
-        // somehow defeat the CAPTCHA.
+        // Contact-form throttle: cap at 5 submissions per hour per IP to
+        // keep automated or abusive submissions bounded.
         RateLimiter::for('contact-form', function (Request $request): Limit {
             return Limit::perHour(5)->by($request->ip());
         });
@@ -126,9 +124,6 @@ class FortifyServiceProvider extends ServiceProvider
         // had no effect on logins until now. SoftDeletes already handles deleted
         // users (the global scope hides them from email lookups).
         Fortify::authenticateUsing(function (Request $request) {
-            $request->validate([
-                'captcha_answer' => ['required', 'string', app(Captcha::class)],
-            ]);
             $user = User::where('email', $request->input('email'))->first();
 
             if (! $user || ! Hash::check((string) $request->input('password'), (string) $user->password)) {

@@ -12,8 +12,6 @@ use Throwable;
 
 class TimeBlockSyncService
 {
-    private const CLOCK_PRECISION_TOLERANCE_MS = 60_000;
-
     public function snapshot(User $user): array
     {
         $blocks = TimeBlock::withoutGlobalScopes()
@@ -66,17 +64,13 @@ class TimeBlockSyncService
 
                 if (! empty($block['end'])) {
                     $end = Carbon::createFromFormat('!Y-m-d H:i', $block['date'].' '.$block['end'], 'UTC');
-                    if ($end->lt($start) || ($end->eq($start) && $durationMs > 0)) {
+                    // Only an earlier end suggests an overnight block. Equal
+                    // times are valid for short activities, not a 24h wrap.
+                    if ($end->lt($start)) {
                         $end->addDay();
                     }
-                    $actualMs = (int) $start->diffInMilliseconds($end);
-                    // Start/end only have HH:MM precision, while timers keep
-                    // milliseconds. Allow the truncation of up to one minute.
-                    if (abs($actualMs - $durationMs) > self::CLOCK_PRECISION_TOLERANCE_MS) {
-                        throw ValidationException::withMessages([
-                            "blocks.$index.durationMs" => 'Duration must be within one minute of the supplied start and end times.',
-                        ]);
-                    }
+                    // durationMs is independent of the wall-clock range:
+                    // paused timers and activity gaps make them differ.
                 } else {
                     $end = $start->copy()->addSeconds($durationSeconds);
                 }

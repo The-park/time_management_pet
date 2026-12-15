@@ -348,7 +348,7 @@
         @include('partials.guest-hero')
     @endauth
 
-    <div class="space-y-8">
+    <div class="space-y-8 @guest landing-app-widgets @endguest">
         <section class="chrono-panel rounded-2xl p-6 md:p-8">
             <div class="flex items-baseline justify-between gap-4 mb-5">
                 <h2 class="font-display text-sm uppercase tracking-[0.3em] text-slate-300">Today</h2>
@@ -1223,7 +1223,11 @@
                             class="rounded-lg bg-[var(--chrono-orange)] text-slate-950 font-semibold px-4 py-2 hidden disabled:opacity-50 disabled:cursor-not-allowed">Save block &amp; reset</button>
                     </div>
                     <p class="mt-3 text-xs text-slate-400">
+                        @guest
+                        Try a focused session—no account needed. Set a duration, start the timer, and take a proper break when it ends. Maximum duration is <strong>1 hour</strong>.
+                    @else
                         Each countdown logs a block in <em>Today's time blocks</em>. Maximum duration is <strong>1 hour</strong>.
+                    @endguest
                     </p>
                     <p data-cc-error class="mt-1 text-xs text-rose-400 hidden" aria-live="polite"></p>
                 </div>

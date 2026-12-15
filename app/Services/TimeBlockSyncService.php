@@ -12,6 +12,8 @@ use Throwable;
 
 class TimeBlockSyncService
 {
+    private const CLOCK_PRECISION_TOLERANCE_MS = 60_000;
+
     public function snapshot(User $user): array
     {
         $blocks = TimeBlock::withoutGlobalScopes()
@@ -68,9 +70,11 @@ class TimeBlockSyncService
                         $end->addDay();
                     }
                     $actualMs = (int) $start->diffInMilliseconds($end);
-                    if (abs($actualMs - $durationMs) > 1000) {
+                    // Start/end only have HH:MM precision, while timers keep
+                    // milliseconds. Allow the truncation of up to one minute.
+                    if (abs($actualMs - $durationMs) > self::CLOCK_PRECISION_TOLERANCE_MS) {
                         throw ValidationException::withMessages([
-                            "blocks.$index.durationMs" => 'Duration must match the supplied start and end times (within one second).',
+                            "blocks.$index.durationMs" => 'Duration must be within one minute of the supplied start and end times.',
                         ]);
                     }
                 } else {

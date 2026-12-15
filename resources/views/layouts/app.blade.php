@@ -259,8 +259,26 @@
             @endif
         @endguest
     </head>
-    <body class="scanlines bg-[var(--chrono-bg)] text-slate-100">
+    @php($isLanding = auth()->guest() && request()->routeIs('dashboard'))
+    <body class="{{ $isLanding ? 'landing-shell' : 'scanlines bg-[var(--chrono-bg)] text-slate-100' }}">
         <div class="min-h-screen relative">
+            @if ($isLanding)
+                <header class="landing-nav">
+                    <div class="landing-nav-inner">
+                        <a href="{{ route('dashboard') }}" class="landing-brand" aria-label="Time Management Pet home">
+                            <span class="landing-brand-icon" aria-hidden="true">T</span>
+                            <span>Time Management Pet</span>
+                        </a>
+                        <nav class="landing-nav-links" aria-label="Main navigation">
+                            <a href="#product">Product</a>
+                            <a href="#how-it-works">How it works</a>
+                            <a href="{{ route('contact.show') }}">Contact</a>
+                            <a href="{{ route('login') }}">Sign in</a>
+                            <a href="{{ route('register') }}" class="landing-nav-cta">Get started <span aria-hidden="true">→</span></a>
+                        </nav>
+                    </div>
+                </header>
+            @else
             <header class="sticky top-0 z-40 border-b border-slate-800/70 bg-[var(--chrono-bg)]/88 backdrop-blur-xl shadow-[0_10px_30px_-24px_rgba(0,224,255,0.55)]">
                 <div class="mx-auto max-w-6xl px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
                     <div class="flex items-center gap-3">
@@ -289,8 +307,9 @@
                     </nav>
                 </div>
             </header>
+            @endif
 
-            <main class="mx-auto max-w-6xl px-6 py-10">
+            <main class="{{ $isLanding ? 'landing-main' : 'mx-auto max-w-6xl px-6 py-10' }}">
                 @auth
                     @if (! auth()->user()->hasVerifiedEmail())
                         <div class="mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -326,7 +345,7 @@
                 @yield('content')
             </main>
 
-            <footer class="mt-12 border-t border-slate-800/60">
+            <footer class="{{ $isLanding ? 'landing-footer' : 'mt-12 border-t border-slate-800/60' }}">
                 <div class="mx-auto max-w-6xl px-6 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-500">
                     <div class="flex items-center gap-2">
                         <span class="font-display tracking-[0.2em] text-slate-300">Time Management Pet</span>

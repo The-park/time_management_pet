@@ -66,7 +66,9 @@ class TimeBlockSyncService
 
                 if (! empty($block['end'])) {
                     $end = Carbon::createFromFormat('!Y-m-d H:i', $block['date'].' '.$block['end'], 'UTC');
-                    if ($end->lt($start) || ($end->eq($start) && $durationMs > 0)) {
+                    // Only an earlier end suggests an overnight block. Equal
+                    // times are valid for short activities, not a 24h wrap.
+                    if ($end->lt($start)) {
                         $end->addDay();
                     }
                     $actualMs = (int) $start->diffInMilliseconds($end);

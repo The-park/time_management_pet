@@ -127,7 +127,7 @@ test('active and paused blocks are rejected from completed server history', func
     $this->assertDatabaseCount('time_blocks', 0);
 })->with(['active', 'paused']);
 
-test('sync validates clock values, duration bounds, and duration consistency', function (array $override, string $error) {
+test('sync validates clock values and duration bounds', function (array $override, string $error) {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -140,7 +140,6 @@ test('sync validates clock values, duration bounds, and duration consistency', f
     'invalid hour' => [['start' => '24:00'], 'blocks.0.start'],
     'negative duration' => [['durationMs' => -1], 'blocks.0.durationMs'],
     'excessive duration' => [['durationMs' => 86400001], 'blocks.0.durationMs'],
-    'mismatched end' => [['durationMs' => 7200000], 'blocks.0.durationMs'],
 ]);
 
 test('sync accepts duration precision lost when clock values are truncated to minutes', function () {

@@ -3,16 +3,17 @@
 namespace App\Services;
 
 use Closure;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class DeferredMaintenance
 {
-    /** Run at most once per cache-key window, after the HTTP response. */
+    /** Claim at most once per key window using an atomic database timestamp. */
     public function afterResponse(string $key, int $ttlSeconds, Closure $task): void
     {
         try {
-            if (! Cache::add($key, true, $ttlSeconds)) return;
+            if (! $this->claim($key, $ttlSeconds)) return;
         } catch (Throwable $e) {
             report($e);
             return;
@@ -22,10 +23,35 @@ class DeferredMaintenance
             try {
                 $task();
             } catch (Throwable $e) {
-                // Allow the next user/admin request to retry a failed task.
-                Cache::forget($key);
+                // Failed work becomes eligible on the next user/admin request.
+                DB::table('maintenance_states')->where('key', $key)->delete();
                 report($e);
             }
         });
+    }
+
+    private function claim(string $key, int $ttlSeconds): bool
+    {
+        $threshold = now()->subSeconds($ttlSeconds);
+        $claimed = DB::table('maintenance_states')
+            ->where('key', $key)
+            ->where('last_run_at', '<=', $threshold)
+            ->update([
+                'last_run_at' => now(),
+                'updated_at' => now(),
+            ]);
+        if ($claimed === 1) return true;
+
+        try {
+            return DB::table('maintenance_states')->insert([
+                'key' => $key,
+                'last_run_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        } catch (QueryException) {
+            // Another request inserted or already holds the current window.
+            return false;
+        }
     }
 }

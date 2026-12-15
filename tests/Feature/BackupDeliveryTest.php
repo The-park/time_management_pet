@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Mail\UserDataBackupMail;
 use App\Models\DataExportLog;
 use App\Models\User;
+use App\Services\DataExportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Mockery;
@@ -90,5 +91,24 @@ class BackupDeliveryTest extends TestCase
 
         Mail::assertSent(UserDataBackupMail::class, 1);
         $this->assertNotNull($user->fresh()->backup_auto_last_attempt_at);
+    }
+
+    public function test_accepted_backup_is_not_resent_when_post_processing_fails(): void
+    {
+        Mail::fake();
+        $user = $this->backupUser();
+        $service = Mockery::mock(DataExportService::class);
+        $service->shouldReceive('build')->andThrow(new RuntimeException('Audit export failed'));
+        $this->app->instance(DataExportService::class, $service);
+
+        $this->actingAs($user)->get('/')->assertOk();
+        $this->actingAs($user->fresh())->get('/')->assertOk();
+
+        Mail::assertSent(UserDataBackupMail::class, 1);
+        $this->assertNotNull($user->fresh()->backup_auto_last_sent_at);
+        $this->assertDatabaseHas('data_export_logs', [
+            'user_id' => $user->id,
+            'status' => DataExportLog::STATUS_SENT,
+        ]);
     }
 }

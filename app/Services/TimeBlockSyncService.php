@@ -12,6 +12,8 @@ use Throwable;
 
 class TimeBlockSyncService
 {
+    private const CLOCK_PRECISION_TOLERANCE_MS = 60_000;
+
     public function snapshot(User $user): array
     {
         $blocks = TimeBlock::withoutGlobalScopes()
@@ -69,8 +71,14 @@ class TimeBlockSyncService
                     if ($end->lt($start)) {
                         $end->addDay();
                     }
-                    // durationMs is independent of the wall-clock range:
-                    // paused timers and activity gaps make them differ.
+                    $actualMs = (int) $start->diffInMilliseconds($end);
+                    // Start/end only have HH:MM precision, while timers keep
+                    // milliseconds. Allow the truncation of up to one minute.
+                    if (abs($actualMs - $durationMs) > self::CLOCK_PRECISION_TOLERANCE_MS) {
+                        throw ValidationException::withMessages([
+                            "blocks.$index.durationMs" => 'Duration must be within one minute of the supplied start and end times.',
+                        ]);
+                    }
                 } else {
                     $end = $start->copy()->addSeconds($durationSeconds);
                 }

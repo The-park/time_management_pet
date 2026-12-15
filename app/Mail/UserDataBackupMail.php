@@ -41,7 +41,10 @@ class UserDataBackupMail extends Mailable
     public ?string $rangeEndIso;
     public string $exportType;
 
-    /** Counts computed in attachments() and reused by content(). */
+    /** Values populated once by prepareExport(). */
+    private ?array $preparedPayload = null;
+    private ?string $preparedJson = null;
+    private ?string $preparedFilename = null;
     private int $cachedBlocksCount = 0;
     private int $cachedGoalsCount = 0;
     private int $cachedRulesCount = 0;
@@ -79,6 +82,8 @@ class UserDataBackupMail extends Mailable
 
     public function content(): Content
     {
+        $this->prepareExport();
+
         return new Content(
             view: 'emails.user-data-backup',
             with: [
@@ -94,49 +99,51 @@ class UserDataBackupMail extends Mailable
         );
     }
 
-    /**
-     * Build the export at send-time (inside the queue worker). Laravel
-     * calls attachments() BEFORE content(), so the counts are populated
-     * by the time the view renders. If this throws, the queue retries +
-     * eventually invokes failed() below.
-     */
+    /** Use the same memoized export as content(), regardless of hydration order. */
     public function attachments(): array
     {
+        $this->prepareExport();
+
+        return [
+            Attachment::fromData(fn () => $this->preparedJson, $this->preparedFilename)
+                ->as($this->preparedFilename)
+                ->withMime('application/json'),
+        ];
+    }
+
+    private function prepareExport(): void
+    {
+        if ($this->preparedPayload !== null) return;
+
         $service = app(DataExportService::class);
         $start = $this->rangeStartIso ? CarbonImmutable::parse($this->rangeStartIso) : null;
-        $end   = $this->rangeEndIso   ? CarbonImmutable::parse($this->rangeEndIso)   : null;
+        $end = $this->rangeEndIso ? CarbonImmutable::parse($this->rangeEndIso) : null;
+        $this->preparedPayload = $service->build($this->user, $start, $end);
+        $this->preparedJson = $service->toJson($this->preparedPayload);
+        $this->preparedFilename = $service->filename($this->preparedPayload);
 
-        $payload  = $service->build($this->user, $start, $end);
-        $json     = $service->toJson($payload);
-        $filename = $service->filename($payload);
-
-        // Cache for content() — these decide what counts/dates the
-        // email body displays.
-        $this->cachedBlocksCount = (int) ($payload['meta']['blocks_count'] ?? 0);
-        $this->cachedGoalsCount  = (int) ($payload['meta']['goals_count']  ?? 0);
-        $this->cachedRulesCount  = (int) ($payload['meta']['rules_count']  ?? 0);
-        $this->cachedRules       = collect($payload['rules'] ?? [])
+        $this->cachedBlocksCount = (int) ($this->preparedPayload['meta']['blocks_count'] ?? 0);
+        $this->cachedGoalsCount = (int) ($this->preparedPayload['meta']['goals_count'] ?? 0);
+        $this->cachedRulesCount = (int) ($this->preparedPayload['meta']['rules_count'] ?? 0);
+        $this->cachedRules = collect($this->preparedPayload['rules'] ?? [])
             ->filter(fn ($rule) => (bool) ($rule['is_active'] ?? false))
             ->sortBy('sort_order')
             ->take(12)
             ->values()
             ->all();
-        $this->cachedRangeStart  = (string) ($payload['meta']['range_start'] ?? '');
-        $this->cachedRangeEnd    = (string) ($payload['meta']['range_end']   ?? '');
+        $this->cachedRangeStart = (string) ($this->preparedPayload['meta']['range_start'] ?? '');
+        $this->cachedRangeEnd = (string) ($this->preparedPayload['meta']['range_end'] ?? '');
+    }
 
-        // Persist counts onto the audit log so the user-facing summary
-        // and admin tile show the right numbers without recomputing.
+    /** Called by the sender only after the transport accepts the message. */
+    public function markSent(): void
+    {
+        $this->prepareExport();
         DataExportLog::where('id', $this->logId)->update([
             'blocks_count' => $this->cachedBlocksCount,
-            'goals_count'  => $this->cachedGoalsCount,
-            'status'       => DataExportLog::STATUS_SENT,
+            'goals_count' => $this->cachedGoalsCount,
+            'status' => DataExportLog::STATUS_SENT,
         ]);
-
-        return [
-            Attachment::fromData(fn () => $json, $filename)
-                ->as($filename)
-                ->withMime('application/json'),
-        ];
     }
 
     /**

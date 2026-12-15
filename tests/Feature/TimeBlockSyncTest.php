@@ -1,70 +1,209 @@
 <?php
 
+use App\Models\TimeBlock;
+use App\Models\TimeBlockDeletion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-test('time-blocks/sync rejects unknown category values', function () {
-    $user = User::factory()->create();
-    $payload = [
-        'blocks' => [[
-            'id'           => 'test_unknown_cat_1',
-            'date'         => '2026-05-09',
-            'start'        => '09:00',
-            'end'          => '10:00',
-            'durationMs'   => 3600000,
-            'label'        => 'studied for an hour',
-            'category'     => 'mystery',           // not in {productive, wasted, neutral}
-            'auto_filled'  => false,
-        ]],
+function syncBlock(array $overrides = []): array
+{
+    return array_merge([
+        'id' => 'block_1',
+        'date' => '2026-05-09',
+        'start' => '09:00',
+        'end' => '10:00',
+        'durationMs' => 3600000,
+        'label' => 'studied for an hour',
+        'category' => 'productive',
+        'categoryManual' => false,
+        'auto_filled' => false,
+        'status' => 'completed',
+        'source' => 'manual',
+        'splitMigrated' => true,
+        'ambiguityPending' => false,
+    ], $overrides);
+}
+
+function syncRequest(int $revision, array $blocks = [], array $deletedIds = []): array
+{
+    return [
+        'baseRevision' => $revision,
+        'blocks' => $blocks,
+        'deletedIds' => $deletedIds,
     ];
+}
+
+test('sync rejects unknown category values without changing data', function () {
+    $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->postJson('/time-blocks/sync', $payload)
+        ->postJson('/time-blocks/sync', syncRequest(0, [syncBlock(['category' => 'mystery'])]))
         ->assertStatus(422)
         ->assertJsonValidationErrors(['blocks.0.category']);
+
+    $this->assertDatabaseCount('time_blocks', 0);
+    expect($user->fresh()->time_blocks_revision)->toBe(0);
 });
 
-test('time-blocks/sync accepts the three valid categories', function () {
+test('sync accepts valid categories and increments revision for each mutation', function () {
     $user = User::factory()->create();
 
-    foreach (['productive', 'wasted', 'neutral'] as $i => $cat) {
-        $payload = [
-            'blocks' => [[
-                'id'           => "test_valid_{$cat}",
-                'date'         => '2026-05-09',
-                'start'        => sprintf('%02d:00', 9 + $i),
-                'end'          => sprintf('%02d:00', 10 + $i),
-                'durationMs'   => 3600000,
-                'label'        => "block tagged {$cat}",
-                'category'     => $cat,
-                'auto_filled'  => false,
-            ]],
-        ];
-
+    foreach (['productive', 'wasted', 'neutral'] as $i => $category) {
+        $block = syncBlock([
+            'id' => "test_valid_{$category}",
+            'category' => $category,
+        ]);
         $this->actingAs($user)
-            ->postJson('/time-blocks/sync', $payload)
-            ->assertOk();
+            ->postJson('/time-blocks/sync', syncRequest($i, [$block]))
+            ->assertOk()
+            ->assertJsonPath('revision', $i + 1);
     }
+
+    $this->assertDatabaseCount('time_blocks', 3);
 });
 
-test('time-blocks/sync accepts null category (unset)', function () {
+test('a stale client receives a conflict and cannot delete newer work', function () {
     $user = User::factory()->create();
-    $payload = [
-        'blocks' => [[
-            'id'           => 'test_null_cat',
-            'date'         => '2026-05-09',
-            'start'        => '11:00',
-            'end'          => '12:00',
-            'durationMs'   => 3600000,
-            'label'        => 'no category set',
-            'category'     => null,
-            'auto_filled'  => false,
-        ]],
-    ];
+
+    $this->actingAs($user)->postJson('/time-blocks/sync', syncRequest(0, [syncBlock()]))->assertOk();
+    $this->actingAs($user)->postJson('/time-blocks/sync', syncRequest(1, [syncBlock(['id' => 'new_from_b'])]))->assertOk();
+
+    $staleEdit = syncBlock(['label' => 'edited on stale A']);
+    $this->actingAs($user)
+        ->postJson('/time-blocks/sync', syncRequest(1, [$staleEdit]))
+        ->assertStatus(409)
+        ->assertJsonPath('error', 'revision_conflict')
+        ->assertJsonPath('revision', 2)
+        ->assertJsonCount(2, 'blocks');
 
     $this->actingAs($user)
-        ->postJson('/time-blocks/sync', $payload)
-        ->assertOk();
+        ->postJson('/time-blocks/sync', syncRequest(2, [$staleEdit]))
+        ->assertOk()
+        ->assertJsonPath('revision', 3);
+
+    $this->assertDatabaseHas('time_blocks', ['external_id' => 'new_from_b']);
+    expect(TimeBlock::withoutGlobalScopes()->where('external_id', 'block_1')->first()->reason)
+        ->toBe('edited on stale A');
+});
+
+test('empty snapshots are no-ops and deletion uses tombstones', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user)->postJson('/time-blocks/sync', syncRequest(0, [syncBlock()]))->assertOk();
+
+    $this->actingAs($user)
+        ->postJson('/time-blocks/sync', syncRequest(1))
+        ->assertOk()
+        ->assertJsonPath('changed', false)
+        ->assertJsonPath('revision', 1);
+    $this->assertDatabaseCount('time_blocks', 1);
+
+    $this->actingAs($user)
+        ->postJson('/time-blocks/sync', syncRequest(1, [], ['block_1']))
+        ->assertOk()
+        ->assertJsonPath('revision', 2);
+
+    $this->assertDatabaseMissing('time_blocks', ['external_id' => 'block_1']);
+    $this->assertDatabaseHas('time_block_deletions', [
+        'user_id' => $user->id,
+        'external_id' => 'block_1',
+    ]);
+    $this->actingAs($user)
+        ->getJson('/time-blocks/snapshot')
+        ->assertOk()
+        ->assertJsonCount(0, 'blocks')
+        ->assertJsonPath('deletions.0', 'block_1');
+});
+
+test('active and paused blocks are rejected from completed server history', function (string $status) {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson('/time-blocks/sync', syncRequest(0, [syncBlock(['status' => $status])]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['blocks.0.status']);
+
+    $this->assertDatabaseCount('time_blocks', 0);
+})->with(['active', 'paused']);
+
+test('sync validates clock values, duration bounds, and duration consistency', function (array $override, string $error) {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson('/time-blocks/sync', syncRequest(0, [syncBlock($override)]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors([$error]);
+
+    $this->assertDatabaseCount('time_blocks', 0);
+})->with([
+    'invalid hour' => [['start' => '24:00'], 'blocks.0.start'],
+    'negative duration' => [['durationMs' => -1], 'blocks.0.durationMs'],
+    'excessive duration' => [['durationMs' => 86400001], 'blocks.0.durationMs'],
+    'mismatched end' => [['durationMs' => 7200000], 'blocks.0.durationMs'],
+]);
+
+test('metadata survives round trips and an identical retry is idempotent', function () {
+    $user = User::factory()->create();
+    $block = syncBlock([
+        'source' => 'countdown-gap',
+        'splitMigrated' => true,
+        'ambiguityPending' => true,
+        'categoryManual' => true,
+    ]);
+
+    $this->actingAs($user)->postJson('/time-blocks/sync', syncRequest(0, [$block]))->assertOk();
+    $createdAt = TimeBlock::withoutGlobalScopes()->first()->created_at;
+
+    $this->actingAs($user)
+        ->postJson('/time-blocks/sync', syncRequest(1, [$block]))
+        ->assertOk()
+        ->assertJsonPath('changed', false)
+        ->assertJsonPath('revision', 1);
+
+    $this->actingAs($user)
+        ->getJson('/time-blocks/snapshot')
+        ->assertOk()
+        ->assertJsonPath('blocks.0.source', 'countdown-gap')
+        ->assertJsonPath('blocks.0.splitMigrated', true)
+        ->assertJsonPath('blocks.0.ambiguityPending', true)
+        ->assertJsonPath('blocks.0.categoryManual', true);
+    expect(TimeBlock::withoutGlobalScopes()->first()->created_at->equalTo($createdAt))->toBeTrue();
+});
+
+test('a later upsert restores an id and clears its tombstone', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user)->postJson('/time-blocks/sync', syncRequest(0, [syncBlock()]))->assertOk();
+    $this->actingAs($user)->postJson('/time-blocks/sync', syncRequest(1, [], ['block_1']))->assertOk();
+    expect(TimeBlockDeletion::where('external_id', 'block_1')->exists())->toBeTrue();
+
+    $this->actingAs($user)
+        ->postJson('/time-blocks/sync', syncRequest(2, [syncBlock()]))
+        ->assertOk()
+        ->assertJsonPath('revision', 3);
+
+    $this->assertDatabaseHas('time_blocks', ['external_id' => 'block_1']);
+    expect(TimeBlockDeletion::where('external_id', 'block_1')->exists())->toBeFalse();
+});
+
+test('sync cannot modify another users blocks or revision', function () {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $this->actingAs($owner)->postJson('/time-blocks/sync', syncRequest(0, [syncBlock()]))->assertOk();
+
+    $this->actingAs($other)
+        ->postJson('/time-blocks/sync', syncRequest(0, [], ['block_1']))
+        ->assertOk()
+        ->assertJsonPath('revision', 1);
+
+    $this->assertDatabaseHas('time_blocks', [
+        'user_id' => $owner->id,
+        'external_id' => 'block_1',
+    ]);
+    expect($owner->fresh()->time_blocks_revision)->toBe(1);
+    expect($other->fresh()->time_blocks_revision)->toBe(1);
+    $this->assertDatabaseHas('time_block_deletions', [
+        'user_id' => $other->id,
+        'external_id' => 'block_1',
+    ]);
 });

@@ -202,9 +202,11 @@ class GoalAttributionTest extends TestCase
         $u = $this->user();
 
         $payload = [
+            'baseRevision' => 0,
+            'deletedIds' => [],
             'blocks' => [
-                ['id' => 'cli_1', 'date' => now()->subDays(1)->toDateString(), 'start' => '10:00', 'end' => '11:30', 'durationMs' => 5400000, 'label' => 'study aws', 'auto_filled' => false],
-                ['id' => 'cli_2', 'date' => now()->subDays(2)->toDateString(), 'start' => '14:00', 'end' => '15:00', 'durationMs' => 3600000, 'label' => 'random meeting', 'auto_filled' => false],
+                ['id' => 'cli_1', 'date' => now()->subDays(1)->toDateString(), 'start' => '10:00', 'end' => '11:30', 'durationMs' => 5400000, 'label' => 'study aws', 'auto_filled' => false, 'status' => 'completed'],
+                ['id' => 'cli_2', 'date' => now()->subDays(2)->toDateString(), 'start' => '14:00', 'end' => '15:00', 'durationMs' => 3600000, 'label' => 'random meeting', 'auto_filled' => false, 'status' => 'completed'],
             ],
         ];
 
@@ -252,23 +254,18 @@ class GoalAttributionTest extends TestCase
 
     public function test_snapshot_round_trip_preserves_data_after_logout_login(): void
     {
-        // Reproduces the user's report: yesterday's blocks survive a logout
-        // and a fresh login as long as we hydrate from the server before any
-        // destructive sync fires.
         $u = $this->user();
 
         $this->actingAs($u)->postJson('/time-blocks/sync', [
+            'baseRevision' => 0,
+            'deletedIds' => [],
             'blocks' => [
-                ['id' => 'b1', 'date' => now()->subDay()->toDateString(), 'start' => '10:00', 'end' => '11:00', 'durationMs' => 3600000, 'label' => 'aws review'],
-                ['id' => 'b2', 'date' => now()->subDay()->toDateString(), 'start' => '14:00', 'end' => '15:00', 'durationMs' => 3600000, 'label' => 'meeting'],
+                ['id' => 'b1', 'date' => now()->subDay()->toDateString(), 'start' => '10:00', 'end' => '11:00', 'durationMs' => 3600000, 'label' => 'aws review', 'status' => 'completed'],
+                ['id' => 'b2', 'date' => now()->subDay()->toDateString(), 'start' => '14:00', 'end' => '15:00', 'durationMs' => 3600000, 'label' => 'meeting', 'status' => 'completed'],
             ],
         ])->assertOk();
 
         $this->assertDatabaseCount('time_blocks', 2);
-
-        // User "logs out / opens fresh browser" → server snapshot should
-        // still return both blocks. (The dashboard would hydrate localStorage
-        // from this before any push fires.)
         auth()->logout();
         $this->assertGuest();
 
@@ -276,16 +273,10 @@ class GoalAttributionTest extends TestCase
             ->getJson('/time-blocks/snapshot')
             ->assertOk();
         $this->assertEquals(2, $resp->json('count'));
-
-        // CRITICAL: confirm the destructive sync only fires AFTER the client
-        // has the snapshot. If a client posts an empty snapshot (e.g. fresh
-        // browser, no localStorage) without first hydrating, the DB would be
-        // wiped — that's the bug. We don't simulate the full JS flow here,
-        // but the snapshot endpoint exists for the JS to call first.
         $this->assertDatabaseCount('time_blocks', 2);
     }
 
-    public function test_sync_replaces_full_snapshot(): void
+    public function test_sync_preserves_blocks_not_mentioned_by_an_incremental_mutation(): void
     {
         $u = $this->user();
         $this->block($u, 'old block', 1, 1, 'kept');
@@ -293,12 +284,14 @@ class GoalAttributionTest extends TestCase
         $this->assertDatabaseCount('time_blocks', 1);
 
         $this->actingAs($u)->postJson('/time-blocks/sync', [
+            'baseRevision' => 0,
+            'deletedIds' => [],
             'blocks' => [
-                ['id' => 'new_1', 'date' => now()->toDateString(), 'start' => '09:00', 'end' => '10:00', 'durationMs' => 3600000, 'label' => 'new block'],
+                ['id' => 'new_1', 'date' => now()->toDateString(), 'start' => '09:00', 'end' => '10:00', 'durationMs' => 3600000, 'label' => 'new block', 'status' => 'completed'],
             ],
         ])->assertOk();
 
-        $this->assertDatabaseMissing('time_blocks', ['external_id' => 'kept']);
+        $this->assertDatabaseHas('time_blocks', ['external_id' => 'kept']);
         $this->assertDatabaseHas('time_blocks', ['external_id' => 'new_1']);
     }
 
@@ -338,5 +331,52 @@ class GoalAttributionTest extends TestCase
         $log = $g->logs()->first();
         $this->assertEquals('extended', $log->action);
         $this->assertEquals('Scope grew', $log->reason);
+    }
+
+    public function test_completed_goal_retains_its_historical_attribution(): void
+    {
+        $u = $this->user();
+        $goal = $this->goal($u, 'AWS', ['aws']);
+        $this->block($u, 'AWS review', 1, 2);
+        $goal->forceFill(['status' => 'completed', 'completed_at' => now()])->save();
+
+        $attr = app(GoalAttributionService::class)->forGoal($goal->fresh());
+
+        $this->assertEquals(2.0, $attr['hours_done']);
+        $this->assertCount(1, $attr['blocks']);
+    }
+
+    public function test_non_overlapping_goal_does_not_dilute_attribution(): void
+    {
+        $u = $this->user();
+        $target = $this->goal($u, 'Current AWS', ['aws']);
+        $future = $this->goal($u, 'Future AWS', ['aws']);
+        $future->forceFill([
+            'start_date' => now()->addDays(100)->toDateString(),
+            'target_date' => now()->addDays(110)->toDateString(),
+        ])->save();
+        $this->block($u, 'AWS focused work', 1, 2);
+
+        $attr = app(GoalAttributionService::class)->forGoal($target);
+
+        $this->assertEquals(2.0, $attr['hours_done']);
+        $this->assertSame(0, $attr['competing_goals_count']);
+    }
+
+    public function test_wasted_and_neutral_blocks_do_not_count_as_goal_progress(): void
+    {
+        $u = $this->user();
+        $goal = $this->goal($u, 'Focus', ['focus']);
+        $this->block($u, 'focus entertainment', 1, 2, 'wasted_block')
+            ->forceFill(['category' => 'wasted'])->save();
+        $this->block($u, 'focus commute', 1, 3, 'neutral_block')
+            ->forceFill(['category' => 'neutral'])->save();
+
+        $attr = app(GoalAttributionService::class)->forGoal($goal);
+        $probability = app(GoalProbabilityService::class)->compute($goal->fresh());
+
+        $this->assertSame(0.0, $attr['hours_done']);
+        $this->assertCount(0, $attr['blocks']);
+        $this->assertEquals(0, $probability['details']['hours_done']);
     }
 }

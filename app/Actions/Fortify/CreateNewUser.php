@@ -3,6 +3,7 @@
 namespace App\Actions\Fortify;
 
 use App\Models\User;
+use App\Rules\Captcha;
 use App\Rules\NotDisposableEmail;
 use DateTimeZone;
 use Illuminate\Support\Facades\Validator;
@@ -24,6 +25,7 @@ class CreateNewUser implements CreatesNewUsers
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users', new NotDisposableEmail()],
             'password' => $this->passwordRules(),
+            'captcha_answer' => ['required', 'string', app(Captcha::class)],
             'timezone' => ['required', 'string', Rule::in(DateTimeZone::listIdentifiers())],
             'end_of_day_time' => ['required', 'date_format:H:i', 'after_or_equal:18:00', 'before_or_equal:23:59'],
             'wake_up_time' => ['required', 'date_format:H:i', 'after_or_equal:04:00', 'before_or_equal:11:00'],

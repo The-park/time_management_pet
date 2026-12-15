@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ContactMessage;
 use DateTimeZone;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
@@ -97,14 +99,26 @@ class SettingsController extends Controller
             ]);
         }
 
-        // Hard-delete: the User model uses SoftDeletes by default, but a
-        // user-initiated "delete my account" should genuinely remove the row
-        // (privacy / compliance) rather than just set deleted_at.
+        DB::transaction(function () use ($user) {
+            ContactMessage::where('user_id', $user->id)->update([
+                'user_id' => null,
+                'name' => 'Deleted user',
+                'email' => 'deleted-'.$user->id.'@anonymized.invalid',
+                'phone' => null,
+                'message' => '[Removed during account deletion]',
+                'ip' => null,
+                'user_agent' => null,
+            ]);
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+            $user->forceDelete();
+        });
+
         Auth::guard('web')->logout();
-        $user->forceDelete();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect('/')->with('toast', 'Your account has been deleted.');
+        return redirect('/')
+            ->with('toast', 'Your account has been deleted.')
+            ->with('clear_local_data', true);
     }
 }

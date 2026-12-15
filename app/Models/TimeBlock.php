@@ -22,8 +22,11 @@ class TimeBlock extends Model
         'end_time',
         'duration_seconds',
         'reason',
+        'source',
         'category',
         'category_manual',
+        'split_migrated',
+        'ambiguity_pending',
         'auto_filled',
     ];
 
@@ -41,6 +44,8 @@ class TimeBlock extends Model
             'duration_seconds' => 'integer',
             'auto_filled' => 'boolean',
             'category_manual' => 'boolean',
+            'split_migrated' => 'boolean',
+            'ambiguity_pending' => 'boolean',
             'reason' => 'encrypted',
         ];
     }

@@ -26,13 +26,16 @@ use Carbon\CarbonImmutable;
  */
 class GoalProbabilityService
 {
-    public function __construct(private GoalAttributionService $attribution)
-    {
+    public function __construct(
+        private GoalAttributionService $attribution,
+        private UserCalendarService $calendar,
+    ) {
     }
 
     public function compute(Goal $goal, ?CarbonImmutable $now = null): array
     {
-        $now ??= CarbonImmutable::now();
+        $actualNow = $now;
+        $now = $this->calendar->now($goal->user, $actualNow);
         $today = $now->startOfDay();
 
         if ($goal->status === 'completed') {
@@ -41,8 +44,8 @@ class GoalProbabilityService
             ]);
         }
 
-        $start = CarbonImmutable::parse($goal->start_date)->startOfDay();
-        $target = CarbonImmutable::parse($goal->target_date)->startOfDay();
+        $start = $this->calendar->day($goal->start_date->toDateString());
+        $target = $this->calendar->day($goal->target_date->toDateString());
 
         $totalDays = max(1, $start->diffInDays($target));
         $daysPassed = max(0, $start->diffInDays($today));
@@ -51,6 +54,7 @@ class GoalProbabilityService
         if ($today->gt($target) && $goal->status !== 'completed') {
             return $this->finalResult(1.5, [
                 'reason' => 'Deadline has passed without completion.',
+                'deadline_passed' => true,
                 'days_remaining' => 0,
                 'days_passed' => $daysPassed,
                 'total_days' => $totalDays,
@@ -59,7 +63,7 @@ class GoalProbabilityService
 
         // Always run attribution — even on day 0 we want hours_done to
         // reflect what the user has actually logged today.
-        $attribution = $this->attribution->forGoal($goal, $now);
+        $attribution = $this->attribution->forGoal($goal, $actualNow);
 
         $hoursDone = (float) $attribution['hours_done'];
         $daysWithLogs = (int) $attribution['days_with_logs'];
@@ -155,7 +159,7 @@ class GoalProbabilityService
         $percent = (float) $result['percent'];
         $remaining = $result['details']['days_remaining'] ?? null;
 
-        if ($remaining === 0) return 'critical';
+        if (($result['details']['deadline_passed'] ?? false) === true) return 'critical';
         if ($percent < 20) return 'critical';
         if ($percent < 30) return 'warning';
         if ($remaining !== null && $remaining <= 7 && $percent < 60) return 'warning';
@@ -166,13 +170,12 @@ class GoalProbabilityService
     public function narrative(Goal $goal, array $result): string
     {
         $details = $result['details'];
-        $remaining = $details['days_remaining'] ?? null;
         $percent = $result['percent'];
         $hasKeywords = $details['has_keywords'] ?? false;
 
         if ($goal->status === 'completed') return 'Completed. Nice work.';
         if ($goal->status === 'abandoned') return 'Abandoned.';
-        if ($remaining === 0 && $goal->status !== 'completed') {
+        if (($details['deadline_passed'] ?? false) === true && $goal->status !== 'completed') {
             return 'Deadline reached. Mark complete or extend with a reason.';
         }
         if (! $hasKeywords) {
@@ -192,6 +195,7 @@ class GoalProbabilityService
     {
         $details['has_keywords'] = $details['has_keywords'] ?? null;
         $details['matched_block_count'] = $details['matched_block_count'] ?? 0;
+        $details['deadline_passed'] = $details['deadline_passed'] ?? false;
         return [
             'percent' => $percent,
             'tier' => $this->tier($percent),

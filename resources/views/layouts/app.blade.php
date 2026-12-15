@@ -18,54 +18,32 @@
         </script>
         @auth
             @php
-                // Inject the user's persisted time blocks as JSON so that
-                // localStorage gets hydrated synchronously, before any
-                // page-specific script reads it. Without this, a fresh
-                // browser / cleared cache / different device would render
-                // an empty dashboard / empty history page even though the
-                // user's data still lives in the database.
-                $serverBlocks = \App\Models\TimeBlock::query()
-                    ->where('user_id', auth()->id())
-                    ->orderBy('start_time')
-                    ->get()
-                    ->map(function ($b) {
-                        return [
-                            'id' => $b->external_id ?: ('srv_'.$b->id),
-                            'date' => $b->start_time->toDateString(),
-                            'start' => $b->start_time->format('H:i'),
-                            'end' => $b->end_time?->format('H:i'),
-                            'durationMs' => (int) $b->duration_seconds * 1000,
-                            'label' => (string) ($b->reason ?? ''),
-                            'category' => $b->category,
-                            // Preserves the user's manual chip toggle across
-                            // page refreshes — without this, the dashboard's
-                            // auto-classify migration loop would re-run on
-                            // every load and overwrite the user's choice.
-                            'categoryManual' => (bool) $b->category_manual,
-                            'auto_filled' => (bool) $b->auto_filled,
-                            'status' => 'completed',
-                        ];
-                    })
-                    ->values();
+                // Use the same serializer/revision/tombstone contract as the
+                // HTTP snapshot endpoint. Live countdowns never leave the
+                // browser; pending local mutations are replayed below.
+                $serverSnapshot = app(\App\Services\TimeBlockSyncService::class)
+                    ->snapshot(auth()->user());
+                $serverBlocks = $serverSnapshot['blocks'];
+                $serverRevision = $serverSnapshot['revision'];
+                $serverDeletions = $serverSnapshot['deletions'];
             @endphp
             <script>
-                // Synchronous hydration: merge the server's time blocks into
-                // localStorage BEFORE any page-specific JS reads from it.
-                // - If localStorage is empty (fresh browser, cleared cache,
-                //   different device, or another logout/login cycle), this
-                //   restores the user's data from the server.
-                // - If localStorage already has the same id, the server's
-                //   record wins (server is the source of truth).
-                // - Local-only blocks (an offline save not yet synced) are
-                //   preserved.
+                // Hydrate the local cache before page-specific scripts run.
+                // Server records are the baseline; live timers and durable
+                // pending mutations are then replayed over that baseline.
                 (() => {
                     const KEY = 'chrono.timeBlocks.v1';
+                    const SYNC_KEY = 'chrono.timeBlocksSync.v2';
                     const server = @json($serverBlocks);
+                    const serverRevision = @json((int) $serverRevision);
+                    const serverDeletions = @json($serverDeletions);
                     const USER_ID = @json((string) auth()->id());
                     const USER_CREATED_AT = @json(auth()->user()?->created_at?->toIso8601String());
                     const OWNER_KEY = 'chrono.localOwner.v1';
+                    window.ChronoBlockSyncKey = SYNC_KEY;
                     const USER_SCOPED_EXACT_KEYS = [
                         KEY,
+                        SYNC_KEY,
                         'chrono.predict.v1',
                         'chrono.predictFeedback.v1',
                         'chrono.customCountdown.v1',
@@ -120,29 +98,67 @@
                         localStorage.setItem(OWNER_KEY, USER_ID);
                     } catch {}
 
+                    window.ChronoBlocksHydrated = false;
+                    window.ChronoHydrationError = null;
                     let local = [];
+                    let syncState = { revision: serverRevision, pending: [] };
+                    let readable = true;
                     try {
                         const raw = localStorage.getItem(KEY);
                         local = raw ? (JSON.parse(raw) || []) : [];
                         if (!Array.isArray(local)) local = [];
-                    } catch { local = []; }
+                        const rawSync = localStorage.getItem(SYNC_KEY);
+                        if (rawSync) {
+                            const parsedSync = JSON.parse(rawSync);
+                            if (parsedSync && Number.isInteger(parsedSync.revision) && Array.isArray(parsedSync.pending)) {
+                                syncState = parsedSync;
+                            }
+                        }
+                    } catch {
+                        readable = false;
+                    }
 
-                    const serverIds = new Set(server.map(b => b.id));
-                    const localOnly = local.filter(b => b && b.id && !serverIds.has(b.id));
-                    const merged = [...server, ...localOnly];
+                    syncState.pending = (syncState.pending || []).filter((op) =>
+                        op && ((op.type === 'delete' && typeof op.id === 'string')
+                            || (op.type === 'upsert' && op.block?.status === 'completed' && typeof op.block?.id === 'string'))
+                    );
+                    if (syncState.pending.length === 0) syncState.revision = serverRevision;
+                    if (!Number.isInteger(syncState.revision) || syncState.revision < 0) syncState.revision = 0;
+
+                    const deleted = new Set(serverDeletions);
+                    window.ChronoServerBlockIds = new Set(server.map((block) => block.id));
+                    window.ChronoServerDeletionIds = deleted;
+                    const byId = new Map();
+                    for (const block of server) byId.set(block.id, block);
+                    for (const id of deleted) byId.delete(id);
+                    for (const block of local) {
+                        if (!block || typeof block.id !== 'string') continue;
+                        const live = block.status === 'active' || block.status === 'paused';
+                        if (live) byId.set(block.id, block);
+                        else if (!byId.has(block.id) && !deleted.has(block.id)) byId.set(block.id, block);
+                    }
+                    for (const op of syncState.pending) {
+                        if (op.type === 'delete') byId.delete(op.id);
+                        else byId.set(op.block.id, op.block);
+                    }
+                    const merged = [...byId.values()];
 
                     try {
-                        if (merged.length === 0) {
-                            localStorage.removeItem(KEY);
-                        } else {
-                            localStorage.setItem(KEY, JSON.stringify(merged));
-                        }
-                    } catch {}
+                        if (!readable) throw new Error('Local storage is unreadable');
+                        if (merged.length === 0) localStorage.removeItem(KEY);
+                        else localStorage.setItem(KEY, JSON.stringify(merged));
+                        localStorage.setItem(SYNC_KEY, JSON.stringify(syncState));
 
-                    // Tell page-specific scripts the local cache is now in
-                    // sync with the server, so they can safely run their
-                    // own outgoing /time-blocks/sync calls.
-                    window.ChronoBlocksHydrated = true;
+                        const verifiedBlocks = JSON.parse(localStorage.getItem(KEY) || '[]');
+                        const verifiedSync = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
+                        if (JSON.stringify(verifiedBlocks) !== JSON.stringify(merged)
+                            || !verifiedSync || verifiedSync.revision !== syncState.revision) {
+                            throw new Error('Local storage verification failed');
+                        }
+                        window.ChronoBlocksHydrated = true;
+                    } catch {
+                        window.ChronoHydrationError = 'Browser storage is unavailable. Changes cannot be saved safely.';
+                    }
                 })();
             </script>
             <script>
@@ -219,6 +235,29 @@
                 })();
             </script>
         @endauth
+        @guest
+            @if (session('clear_local_data'))
+                <script>
+                    (() => {
+                        const exact = [
+                            'chrono.timeBlocks.v1', 'chrono.timeBlocksSync.v2', 'chrono.localOwner.v1',
+                            'chrono.predict.v1', 'chrono.predictFeedback.v1', 'chrono.customCountdown.v1',
+                            'chrono.hourlyPrompt.v1', 'chrono.hourlyPromptFocus.v1', 'chrono.longrangePanelOpen.v1',
+                        ];
+                        const prefixes = ['chrono.todayGoal.', 'chrono.todayGoals.v2.'];
+                        try {
+                            for (const key of exact) localStorage.removeItem(key);
+                            for (let i = localStorage.length - 1; i >= 0; i--) {
+                                const key = localStorage.key(i);
+                                if (key && prefixes.some((prefix) => key.startsWith(prefix))) {
+                                    localStorage.removeItem(key);
+                                }
+                            }
+                        } catch {}
+                    })();
+                </script>
+            @endif
+        @endguest
     </head>
     <body class="scanlines bg-[var(--chrono-bg)] text-slate-100">
         <div class="min-h-screen relative">

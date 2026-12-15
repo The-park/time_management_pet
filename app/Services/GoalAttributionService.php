@@ -29,6 +29,8 @@ use Illuminate\Support\Collection;
  */
 class GoalAttributionService
 {
+    public function __construct(private UserCalendarService $calendar) {}
+
     public const SCORE_THRESHOLD = 0.4;
 
     /**
@@ -40,41 +42,58 @@ class GoalAttributionService
      *   recent_hours                  : float (last 7 days inside window)
      *   recent_days_with_logs         : int
      *   blocks                        : Collection of [block, score, share, hours]
-     *   competing_goals_count         : int (other active goals visible to the user)
+     *   competing_goals_count         : int (other matching goals sharing blocks)
      */
     public function forGoal(Goal $goal, ?CarbonImmutable $now = null): array
     {
-        $now ??= CarbonImmutable::now();
+        $now = $this->calendar->now($goal->user, $now);
         $today = $now->startOfDay();
 
-        $start = CarbonImmutable::parse($goal->start_date)->startOfDay();
-        $target = CarbonImmutable::parse($goal->target_date)->endOfDay();
+        $start = $this->calendar->day($goal->start_date->toDateString());
+        $target = $this->calendar->day($goal->target_date->toDateString(), true);
         $windowEnd = $target->lt($today->endOfDay()) ? $target : $today->endOfDay();
 
-        $blocks = TimeBlock::query()
+        $blocks = TimeBlock::withoutGlobalScopes()
             ->where('user_id', $goal->user_id)
             ->where('duration_seconds', '>', 0)
+            ->where(function ($query) {
+                $query->where('category', 'productive')->orWhereNull('category');
+            })
             ->whereBetween('start_time', [$start->toDateTimeString(), $windowEnd->toDateTimeString()])
             ->orderByDesc('start_time')
             ->get();
 
-        // All active competing goals belonging to the same user — needed
-        // because a block's hours are split across every goal it matches.
-        $allGoals = Goal::query()
+        // Reconstruct history from every goal whose calendar window covers
+        // each block. Current status must not erase a completed target's
+        // history, and non-overlapping goals must not dilute attribution.
+        $allGoals = Goal::withoutGlobalScopes()
             ->where('user_id', $goal->user_id)
-            ->where('status', 'active')
             ->get();
 
         $totalHours = 0.0;
         $totalRecent = 0.0;
         $datesWithHours = [];
         $recentDates = [];
+        $competingGoalIds = [];
         $detailed = collect();
         $sevenDaysAgo = $today->subDays(6);
+        $goalWindows = $allGoals->mapWithKeys(fn (Goal $candidate) => [
+            $candidate->id => [
+                CarbonImmutable::parse($candidate->start_date)->startOfDay(),
+                CarbonImmutable::parse($candidate->target_date)->endOfDay(),
+            ],
+        ]);
 
         foreach ($blocks as $block) {
-            $shares = $this->splitBlock($block, $allGoals);
+            $eligibleGoals = $allGoals->filter(function (Goal $candidate) use ($block, $goalWindows) {
+                [$start, $end] = $goalWindows[$candidate->id];
+                return $start->lte($block->start_time) && $end->gte($block->start_time);
+            });
+            $shares = $this->splitBlock($block, $eligibleGoals);
             if (! isset($shares[$goal->id])) continue;
+            foreach (array_keys($shares) as $sharedGoalId) {
+                if ($sharedGoalId !== $goal->id) $competingGoalIds[$sharedGoalId] = true;
+            }
 
             $share = $shares[$goal->id];               // 0..1
             $blockHours = $block->duration_seconds / 3600.0;
@@ -104,7 +123,7 @@ class GoalAttributionService
             'recent_hours' => round($totalRecent, 3),
             'recent_days_with_logs' => count($recentDates),
             'blocks' => $detailed,
-            'competing_goals_count' => max(0, $allGoals->count() - 1),
+            'competing_goals_count' => count($competingGoalIds),
         ];
     }
 

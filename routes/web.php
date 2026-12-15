@@ -19,6 +19,8 @@ use App\Http\Controllers\RuleController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TimeBlockSyncController;
 use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
+use Laravel\Fortify\Http\Controllers\RegisteredUserController;
 
 // Dashboard is the public homepage. Authenticated users get personalised
 // data; guests see the same UI but only the Custom countdown is interactive,
@@ -50,9 +52,19 @@ Route::get('/captcha/img/{token}.svg', [CaptchaController::class, 'image'])
     ->where('token', '[A-Za-z0-9\-]{1,64}')
     ->name('captcha.image');
 Route::get('/captcha/refresh', [CaptchaController::class, 'refresh'])
+    ->middleware('throttle:30,1')
     ->name('captcha.refresh');
 
-Route::prefix('admin')->name('admin.')->group(function () {
+// Fortify does not attach these two named limiters by default. Register the
+// same controller endpoints here so the intended throttles are effective.
+Route::post('/register', [RegisteredUserController::class, 'store'])
+    ->middleware(['guest:web', 'throttle:register'])
+    ->name('register.store');
+Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
+    ->middleware(['guest:web', 'throttle:password-reset'])
+    ->name('password.email');
+
+Route::prefix('admin')->name('admin.')->middleware(\App\Http\Middleware\RunAdminMaintenance::class)->group(function () {
     Route::get('login', [AdminAuthController::class, 'showLoginForm'])->name('login');
     Route::post('login', [AdminAuthController::class, 'login'])->name('login.store');
     Route::post('logout', [AdminAuthController::class, 'logout'])->name('logout');
@@ -112,7 +124,9 @@ Route::middleware(['auth'])->group(function () {
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/time-blocks/snapshot', [TimeBlockSyncController::class, 'snapshot'])->name('time-blocks.snapshot');
-    Route::post('/time-blocks/sync', [TimeBlockSyncController::class, 'sync'])->name('time-blocks.sync');
+    Route::post('/time-blocks/sync', [TimeBlockSyncController::class, 'sync'])
+        ->middleware('throttle:60,1')
+        ->name('time-blocks.sync');
 
     Route::get('/goals', [GoalController::class, 'index'])->name('goals.index');
     Route::get('/goals/create', [GoalController::class, 'create'])->name('goals.create');

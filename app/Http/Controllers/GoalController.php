@@ -7,8 +7,10 @@ use App\Models\GoalLog;
 use App\Models\TimeBlock;
 use App\Services\GoalAttributionService;
 use App\Services\GoalKeywordExtractor;
+use App\Services\GoalLifecycleService;
 use App\Services\GoalProbabilityService;
 use App\Services\GoalTimeAnalysisService;
+use App\Services\UserCalendarService;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -22,11 +24,14 @@ class GoalController extends Controller
         private GoalAttributionService $attribution,
         private GoalKeywordExtractor $keywords,
         private GoalTimeAnalysisService $timeAnalysis,
+        private UserCalendarService $calendar,
+        private GoalLifecycleService $lifecycle,
     ) {
     }
 
     public function index(Request $request)
     {
+        $this->lifecycle->markOverdue($request->user());
         $goals = Goal::query()
             ->orderByRaw("CASE status WHEN 'active' THEN 0 WHEN 'missed' THEN 1 WHEN 'completed' THEN 2 WHEN 'abandoned' THEN 3 ELSE 4 END")
             ->orderBy('target_date')
@@ -52,7 +57,7 @@ class GoalController extends Controller
     {
         return view('goals.create', [
             'goal' => null,
-            'today' => now()->toDateString(),
+            'today' => $this->calendar->now(auth()->user())->toDateString(),
         ]);
     }
 
@@ -92,6 +97,8 @@ class GoalController extends Controller
     public function show(Request $request, Goal $goal)
     {
         $this->authorize('view', $goal);
+        $this->lifecycle->markOverdue($goal->user);
+        $goal->refresh();
 
         $result = $this->probability->compute($goal);
         $this->probability->persist($goal, (float) $result['percent']);
@@ -125,8 +132,8 @@ class GoalController extends Controller
             ->take(20)
             ->values();
 
-        $today = Carbon::today();
-        $windowStart = CarbonImmutable::parse($goal->start_date)->startOfDay();
+        $today = $this->calendar->now($request->user());
+        $windowStart = $this->calendar->day($goal->start_date->toDateString());
         $sparkStart = max(
             $windowStart->toDateString(),
             $today->copy()->subDays(13)->toDateString()
@@ -159,13 +166,12 @@ class GoalController extends Controller
         // This is intentionally broader than attribution: it shows how the
         // user spent the elapsed portion of this goal's calendar window,
         // including work that belongs to another goal and explicit waste.
-        $timezone = $request->user()->timezone ?: config('app.timezone', 'UTC');
-        $goalWindowStart = CarbonImmutable::parse($goal->start_date, $timezone)->startOfDay();
-        $goalWindowEnd = CarbonImmutable::parse($goal->target_date, $timezone)->endOfDay();
-        $nowInTimezone = CarbonImmutable::now($timezone);
-        $elapsedWindowEnd = $nowInTimezone->lt($goalWindowStart)
+        $goalWindowStart = $this->calendar->day($goal->start_date->toDateString());
+        $goalWindowEnd = $this->calendar->day($goal->target_date->toDateString(), true);
+        $nowInCalendar = $this->calendar->now($request->user());
+        $elapsedWindowEnd = $nowInCalendar->lt($goalWindowStart)
             ? $goalWindowStart
-            : ($nowInTimezone->lt($goalWindowEnd) ? $nowInTimezone : $goalWindowEnd);
+            : ($nowInCalendar->lt($goalWindowEnd) ? $nowInCalendar : $goalWindowEnd);
         $windowBlocks = TimeBlock::query()
             ->where('user_id', $goal->user_id)
             ->where('duration_seconds', '>', 0)
@@ -217,10 +223,10 @@ class GoalController extends Controller
 
         // Goal lifecycle facts for the new "Goal at a glance" strip.
         $createdAt = $goal->created_at;
-        $startDate = CarbonImmutable::parse($goal->start_date)->startOfDay();
-        $targetDate = CarbonImmutable::parse($goal->target_date)->startOfDay();
-        $originalTarget = CarbonImmutable::parse($goal->original_target_date)->startOfDay();
-        $todayImm = CarbonImmutable::today();
+        $startDate = $this->calendar->day($goal->start_date->toDateString());
+        $targetDate = $this->calendar->day($goal->target_date->toDateString());
+        $originalTarget = $this->calendar->day($goal->original_target_date->toDateString());
+        $todayImm = $this->calendar->now($request->user())->startOfDay();
         $daysActive = max(0, $startDate->diffInDays($todayImm->lt($targetDate) ? $todayImm : $targetDate));
         $daysRemaining = $todayImm->lt($targetDate)
             ? $todayImm->diffInDays($targetDate)
@@ -262,16 +268,18 @@ class GoalController extends Controller
     public function edit(Goal $goal)
     {
         $this->authorize('update', $goal);
+        $this->lifecycle->ensureCanChange($goal, 'edited');
 
         return view('goals.edit', [
             'goal' => $goal,
-            'today' => now()->toDateString(),
+            'today' => $this->calendar->now($goal->user)->toDateString(),
         ]);
     }
 
     public function update(Request $request, Goal $goal)
     {
         $this->authorize('update', $goal);
+        $this->lifecycle->ensureCanChange($goal, 'edited');
 
         $data = $this->validateGoalPayload($request, $goal);
 
@@ -303,7 +311,7 @@ class GoalController extends Controller
             }
         }
 
-        DB::transaction(function () use ($goal, $data, $original, $action, $extensionDelta, $reason, $keywords) {
+        DB::transaction(function () use ($goal, $data, $original, $action, $extensionDelta, $reason, $keywords, $newTarget) {
             $goal->fill([
                 'title' => $data['title'],
                 'description' => $data['description'] ?? null,
@@ -315,6 +323,10 @@ class GoalController extends Controller
 
             if ($extensionDelta > 0) {
                 $goal->extension_count = $goal->extension_count + $extensionDelta;
+            }
+            if ($goal->status === 'missed'
+                && $newTarget->startOfDay()->gte($this->calendar->now($goal->user)->startOfDay())) {
+                $goal->status = 'active';
             }
             $goal->change_count = $goal->change_count + 1;
             $goal->save();
@@ -331,6 +343,7 @@ class GoalController extends Controller
     public function extend(Request $request, Goal $goal)
     {
         $this->authorize('update', $goal);
+        $this->lifecycle->ensureCanChange($goal, 'extended');
 
         $data = $request->validate([
             'target_date' => ['required', 'date', 'after:'.$goal->target_date->toDateString()],
@@ -368,6 +381,7 @@ class GoalController extends Controller
         if ($goal->status === 'completed') {
             return redirect()->route('goals.show', $goal);
         }
+        $this->lifecycle->ensureCanChange($goal, 'completed');
 
         DB::transaction(function () use ($goal) {
             $oldStatus = $goal->status;
@@ -391,6 +405,7 @@ class GoalController extends Controller
     public function abandon(Request $request, Goal $goal)
     {
         $this->authorize('update', $goal);
+        $this->lifecycle->ensureCanChange($goal, 'abandoned');
 
         $data = $request->validate([
             'reason' => ['required', 'string', 'max:500'],
@@ -421,6 +436,7 @@ class GoalController extends Controller
     public function addKeyword(Request $request, Goal $goal)
     {
         $this->authorize('update', $goal);
+        $this->lifecycle->ensureCanChange($goal, 'edited');
 
         $data = $request->validate([
             'keyword' => ['required', 'string', 'max:60'],

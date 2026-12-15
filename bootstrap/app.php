@@ -29,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Runs for the entire web group; no-op when there's no authenticated user.
         $middleware->web(append: [
             \App\Http\Middleware\EnsureUserIsActive::class,
+            \App\Http\Middleware\RunUserMaintenance::class,
         ]);
 
         // Trust the load balancer / shared-hosting proxy that terminates TLS

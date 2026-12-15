@@ -13,10 +13,6 @@ class BelongsToUser implements Scope
      */
     public function apply(Builder $builder, Model $model): void
     {
-        if (app()->runningInConsole()) {
-            return;
-        }
-
         $userId = auth()->id();
 
         if (! $userId) {

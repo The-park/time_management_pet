@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * User-facing email-backup endpoints.
@@ -65,6 +66,12 @@ class BackupController extends Controller
             $type = DataExportLog::TYPE_MANUAL_RANGE;
         }
 
+        if ($start->greaterThan($end)) {
+            throw ValidationException::withMessages([
+                'from' => 'The start date must be before or equal to the end date after adjusting for today and your signup date.',
+            ]);
+        }
+
         $log = DataExportLog::create([
             'user_id'     => $user->id,
             'email'       => $data['email'],
@@ -74,11 +81,9 @@ class BackupController extends Controller
             'status'      => DataExportLog::STATUS_QUEUED,
         ]);
 
-        // Remember the address for the auto-daily setting + bookkeeping.
-        // We bump `backup_last_sent_at` BEFORE the send so a concurrent
-        // request from a panicked re-click can't double-send.
+        // Remember the destination, but update send timestamps only after a
+        // successful transport. Automatic attempts have separate markers.
         $user->forceFill([
-            'backup_last_sent_at'  => now(),
             'backup_email_address' => $data['email'],
         ])->save();
 
@@ -88,12 +93,10 @@ class BackupController extends Controller
         // 'failed', and show the user a toast — never bubble a 500
         // up just because a mail server hiccup'd.
         try {
-            Mail::to($data['email'])->send(
-                new UserDataBackupMail($user, $log->id, $start, $end, $type)
-            );
-            // The Mailable's attachments() method already flips the log
-            // row to 'sent' as part of building the JSON. Bump the
-            // user-facing counter on success.
+            $mailable = new UserDataBackupMail($user, $log->id, $start, $end, $type);
+            Mail::to($data['email'])->send($mailable);
+            $mailable->markSent();
+            $user->forceFill(['backup_last_sent_at' => now()])->save();
             $user->increment('backup_count');
         } catch (\Throwable $e) {
             Log::error('UserDataBackupMail send failed', [

@@ -91,6 +91,7 @@ jobs:
             --exclude='bugs.md' \
             --exclude='node_modules/' \
             --exclude='release.tar.gz' \
+            --exclude='chrono-release.tar.gz' \
             --exclude='.env' \
             --exclude='.env.*' \
             --exclude='auth.json' \
@@ -121,6 +122,12 @@ jobs:
             exit 1
           fi
 
+          # Use a known relative source for the SCP plugin. The archive is
+          # copied here only after tar finishes, so it cannot alter the read.
+          cp "$ARCHIVE" "$GITHUB_WORKSPACE/chrono-release.tar.gz"
+          test -s "$GITHUB_WORKSPACE/chrono-release.tar.gz"
+          ls -lh "$GITHUB_WORKSPACE/chrono-release.tar.gz"
+
       - name: Copy release artifact via SSH
         uses: appleboy/scp-action@v0.1.7
         with:
@@ -128,8 +135,8 @@ jobs:
           username: ${{ secrets.USERNAME }}
           password: ${{ secrets.PASSWORD }}
           port: ${{ secrets.PORT }}
-          source: "${{ runner.temp }}/chrono-release.tar.gz"
-          target: "/home/taurius/time.tauriustech.com"
+          source: "chrono-release.tar.gz"
+          target: "/home/taurius/time.tauriustech.com/"
 
       - name: Extract, migrate, rebuild caches, and verify production
         uses: appleboy/ssh-action@v1.2.0
@@ -148,7 +155,12 @@ jobs:
               echo "Production .env is missing. Refusing to deploy."
               exit 1
             fi
-            test -s chrono-release.tar.gz
+            if [ ! -s chrono-release.tar.gz ]; then
+              echo "Release archive is missing at $(pwd)/chrono-release.tar.gz"
+              ls -la
+              exit 1
+            fi
+            ls -lh chrono-release.tar.gz
             tar -tzf chrono-release.tar.gz > /dev/null
 
             echo "[2/7] Entering maintenance mode"

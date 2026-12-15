@@ -110,7 +110,9 @@ class SettingsController extends Controller
                 'user_agent' => null,
             ]);
             DB::table('sessions')->where('user_id', $user->id)->delete();
-            $user->forceDelete();
+            // Use a direct query so this privacy-sensitive operation is an
+            // unconditional hard delete, never a soft-delete timestamp update.
+            DB::table('users')->where('id', $user->id)->delete();
         });
 
         Auth::guard('web')->logout();

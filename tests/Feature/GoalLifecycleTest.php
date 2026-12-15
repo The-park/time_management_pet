@@ -88,7 +88,7 @@ class GoalLifecycleTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('goals.extend', $goal), [
-                'target_date' => '2026-06-01',
+                'target_date' => now()->addMonth()->toDateString(),
                 'reason' => 'More time is needed',
             ])
             ->assertRedirect(route('goals.show', $goal));

@@ -111,13 +111,13 @@ it('requires captcha on login registration and contact', function (string $metho
 it('accepts a valid captcha on the contact form', function () {
     $response = $this->post('/contact', array_merge([
         'name' => 'Person',
-        'email' => 'person@example.com',
+        'email' => 'person@gmail.com',
         'category' => 'bug',
         'message' => 'This is a valid contact message.',
     ], validCaptchaSubmission()));
 
     $response->assertRedirect(route('contact.show'));
-    $this->assertDatabaseHas('contact_messages', ['email' => 'person@example.com']);
+    $this->assertDatabaseHas('contact_messages', ['email' => 'person@gmail.com']);
 });
 
 it('attaches the intended route limiters', function () {

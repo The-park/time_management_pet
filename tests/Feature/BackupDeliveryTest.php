@@ -51,7 +51,7 @@ class BackupDeliveryTest extends TestCase
         $user = $this->backupUser();
 
         $this->actingAs($user)->get('/')->assertOk();
-        $this->actingAs($user)->get('/')->assertOk();
+        $this->actingAs($user->fresh())->get('/')->assertOk();
 
         Mail::assertSent(UserDataBackupMail::class, 1);
         $fresh = $user->fresh();

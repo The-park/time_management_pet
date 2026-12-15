@@ -9,7 +9,6 @@ use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\AdministratorController;
 use App\Http\Controllers\ActivityClassifierController;
 use App\Http\Controllers\BackupController;
-use App\Http\Controllers\CaptchaController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GoalController;
@@ -40,17 +39,6 @@ Route::get('/contact', [ContactController::class, 'show'])->name('contact.show')
 Route::post('/contact', [ContactController::class, 'store'])
     ->middleware('throttle:contact-form')
     ->name('contact.store');
-
-// CAPTCHA support endpoints. Both are public — the captcha partial is used
-// on /login, /register, /contact (all guest-facing). The .svg suffix is
-// included in the URL so caches / proxies that key on file extension treat
-// the response as an image.
-Route::get('/captcha/img/{token}.svg', [CaptchaController::class, 'image'])
-    ->where('token', '[A-Za-z0-9\-]{1,64}')
-    ->name('captcha.image');
-Route::get('/captcha/refresh', [CaptchaController::class, 'refresh'])
-    ->middleware('throttle:30,1')
-    ->name('captcha.refresh');
 
 // Fortify does not attach these two named limiters by default. Register the
 // same controller endpoints here so the intended throttles are effective.

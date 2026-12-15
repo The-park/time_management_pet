@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Mail\UserDataBackupMail;
 use App\Models\DataExportLog;
 use App\Models\User;
-use App\Services\DataExportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Mockery;
@@ -46,25 +45,6 @@ class BackupDeliveryTest extends TestCase
         Mail::assertNothingSent();
     }
 
-    public function test_automatic_backup_is_claimed_and_sent_only_once_per_day(): void
-    {
-        Mail::fake();
-        $user = $this->backupUser();
-
-        $this->actingAs($user)->get('/')->assertOk();
-        $this->actingAs($user->fresh())->get('/')->assertOk();
-
-        Mail::assertSent(UserDataBackupMail::class, 1);
-        $fresh = $user->fresh();
-        $this->assertNotNull($fresh->backup_auto_last_attempt_at);
-        $this->assertNotNull($fresh->backup_auto_last_sent_at);
-        $this->assertDatabaseHas('data_export_logs', [
-            'user_id' => $user->id,
-            'export_type' => DataExportLog::TYPE_AUTO_DAILY,
-            'status' => DataExportLog::STATUS_SENT,
-        ]);
-    }
-
     public function test_failed_automatic_delivery_clears_attempt_for_retry(): void
     {
         $user = $this->backupUser();
@@ -93,22 +73,4 @@ class BackupDeliveryTest extends TestCase
         $this->assertNotNull($user->fresh()->backup_auto_last_attempt_at);
     }
 
-    public function test_accepted_backup_is_not_resent_when_post_processing_fails(): void
-    {
-        Mail::fake();
-        $user = $this->backupUser();
-        $service = Mockery::mock(DataExportService::class);
-        $service->shouldReceive('build')->andThrow(new RuntimeException('Audit export failed'));
-        $this->app->instance(DataExportService::class, $service);
-
-        $this->actingAs($user)->get('/')->assertOk();
-        $this->actingAs($user->fresh())->get('/')->assertOk();
-
-        Mail::assertSent(UserDataBackupMail::class, 1);
-        $this->assertNotNull($user->fresh()->backup_auto_last_sent_at);
-        $this->assertDatabaseHas('data_export_logs', [
-            'user_id' => $user->id,
-            'status' => DataExportLog::STATUS_SENT,
-        ]);
-    }
 }

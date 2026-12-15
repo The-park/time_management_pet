@@ -1,119 +1,161 @@
-{{-- Guest landing hero. Stylised SVG "time keeper" mascot drawn in the chrono
-     palette — no external assets so this works offline and never 404s. --}}
-<div class="relative overflow-hidden rounded-2xl border border-slate-800/60 bg-[radial-gradient(circle_at_top,_rgba(0,224,255,0.18),_transparent_50%)] p-6 md:p-10 mb-10">
-    <div class="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[radial-gradient(circle,_rgba(255,107,26,0.28),_transparent_70%)] blur-2xl pointer-events-none"></div>
-    <div class="absolute -left-32 -bottom-32 h-72 w-72 rounded-full bg-[radial-gradient(circle,_rgba(0,224,255,0.18),_transparent_70%)] blur-2xl pointer-events-none"></div>
+{{-- Professional guest landing page: explains the product before asking for an account. --}}
+<section class="landing-hero" id="product" aria-labelledby="landing-title">
+    <div class="landing-copy">
+        <span class="landing-eyebrow">Personal time accountability</span>
+        <h1 id="landing-title">
+            See where your time goes.
+            <span>Build a day you’re proud of.</span>
+        </h1>
+        <p class="landing-lede">
+            Time Management Pet turns daily activities into clear time blocks, honest efficiency insights,
+            and practical goals—so you can stop guessing and start improving.
+        </p>
+        <div class="landing-actions">
+            <a href="{{ route('register') }}" class="landing-button landing-button-primary">
+                Create your free account <span aria-hidden="true">→</span>
+            </a>
+            <a href="#custom-countdown" class="landing-button landing-button-secondary">
+                Try the 1-hour timer
+            </a>
+        </div>
+        <p class="landing-assurance">
+            <span>Free to start</span><span>No credit card</span><span>Your logs belong to you</span>
+        </p>
+        <a href="{{ route('login') }}" class="landing-signin">Already have an account? <strong>Sign in</strong></a>
+    </div>
 
-    <div class="relative grid md:grid-cols-[1fr_auto] gap-8 items-center">
-        <div>
-            <div class="text-xs uppercase tracking-[0.3em] text-[var(--chrono-blue)] mb-3">Welcome</div>
-            <h1 class="font-display text-3xl md:text-5xl tracking-[0.2em] uppercase leading-tight">
-                Time Management Pet
-            </h1>
-            <p class="mt-4 text-slate-300 text-sm md:text-base max-w-xl">
-                A focused space to log how you spend your hours, run countdowns for your work,
-                and see — week, month, year — what's actually paying off.
-            </p>
-            <p class="mt-2 text-xs text-slate-500 max-w-xl">
-                Try the <strong class="text-slate-300">Custom countdown</strong> below — no account needed.
-                Logging blocks, history, and stats unlock once you sign up.
-            </p>
-
-            <div class="mt-5 flex flex-wrap gap-2">
-                <a href="{{ route('register') }}"
-                    class="rounded-lg bg-[var(--chrono-blue)] hover:opacity-90 text-slate-950 font-semibold px-4 py-2 text-sm">
-                    Create free account
-                </a>
-                <a href="{{ route('login') }}"
-                    class="rounded-lg border border-slate-700 hover:border-slate-500 text-slate-200 px-4 py-2 text-sm">
-                    Sign in
-                </a>
-                <a href="#custom-countdown"
-                    class="rounded-lg border border-slate-700/60 hover:border-slate-500 text-slate-300 px-4 py-2 text-sm">
-                    Try the timer ↓
-                </a>
+    <div class="landing-preview" aria-label="Example dashboard showing time blocks, efficiency, and a goal">
+        <div class="preview-topline">
+            <div class="preview-brandmark" aria-hidden="true">T</div>
+            <div>
+                <p>Today at a glance</p>
+                <span>A simple view of where the day went</span>
             </div>
+            <span class="preview-example">Example day</span>
         </div>
 
-        <div class="hidden md:flex items-center justify-center">
-            {{-- Mascot: a stylised cyber clock-keeper with a single eye (cycle-eye), antenna,
-                 and a faintly glowing shoulder dial. Pure SVG so it scales and stays crisp. --}}
-            <div class="chrono-bob">
-                <svg width="220" height="220" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg"
-                    role="img" aria-label="Time Management Pet mascot">
-                    <defs>
-                        <radialGradient id="m_face" cx="0.5" cy="0.4" r="0.7">
-                            <stop offset="0%" stop-color="#1f2937"/>
-                            <stop offset="100%" stop-color="#0a0e1a"/>
-                        </radialGradient>
-                        <linearGradient id="m_visor" x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0%" stop-color="#00e0ff" stop-opacity="0.95"/>
-                            <stop offset="100%" stop-color="#ff6b1a" stop-opacity="0.9"/>
-                        </linearGradient>
-                        <radialGradient id="m_eye" cx="0.5" cy="0.5" r="0.5">
-                            <stop offset="0%" stop-color="#ffffff"/>
-                            <stop offset="60%" stop-color="#00e0ff"/>
-                            <stop offset="100%" stop-color="#003a4a"/>
-                        </radialGradient>
-                        <filter id="m_glow" x="-50%" y="-50%" width="200%" height="200%">
-                            <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
-                            <feMerge>
-                                <feMergeNode in="coloredBlur"/>
-                                <feMergeNode in="SourceGraphic"/>
-                            </feMerge>
-                        </filter>
-                    </defs>
+        <div class="preview-summary">
+            <div>
+                <span class="preview-label">Day efficiency</span>
+                <strong>72%</strong>
+            </div>
+            <div class="preview-goal-status">
+                <span class="preview-status-dot"></span>
+                <span>On track</span>
+            </div>
+        </div>
+        <div class="preview-efficiency-bar" role="img" aria-label="72 percent productive time, 18 percent neutral time, 10 percent unlogged time">
+            <span class="preview-bar-productive" style="width:72%"></span>
+            <span class="preview-bar-neutral" style="width:18%"></span>
+            <span class="preview-bar-unlogged" style="width:10%"></span>
+        </div>
+        <div class="preview-legend">
+            <span><i class="legend-productive"></i>4h 20m productive</span>
+            <span><i class="legend-neutral"></i>1h 05m neutral</span>
+            <span><i class="legend-unlogged"></i>35m unlogged</span>
+        </div>
 
-                    {{-- antenna with a pulsing tip --}}
-                    <line x1="110" y1="32" x2="110" y2="14" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
-                    <circle cx="110" cy="12" r="4" fill="#00e0ff" filter="url(#m_glow)">
-                        <animate attributeName="r" values="3;5;3" dur="1.8s" repeatCount="indefinite"/>
-                        <animate attributeName="fill-opacity" values="1;0.5;1" dur="1.8s" repeatCount="indefinite"/>
-                    </circle>
+        <ul class="preview-blocks">
+            <li>
+                <time>07:30–09:30</time>
+                <div><strong>Deep work · Project proposal</strong><span>2h focused session</span></div>
+                <em>Productive</em>
+            </li>
+            <li>
+                <time>10:00–11:00</time>
+                <div><strong>AWS study group</strong><span>1h goal-linked learning</span></div>
+                <em>Productive</em>
+            </li>
+            <li>
+                <time>12:30–13:15</time>
+                <div><strong>Lunch and a proper break</strong><span>45m neutral time</span></div>
+                <em>Neutral</em>
+            </li>
+        </ul>
 
-                    {{-- head capsule --}}
-                    <rect x="50" y="32" width="120" height="120" rx="38" fill="url(#m_face)" stroke="#1e293b" stroke-width="2"/>
-
-                    {{-- visor band --}}
-                    <rect x="62" y="64" width="96" height="34" rx="14" fill="url(#m_visor)" opacity="0.18"/>
-                    <rect x="62" y="64" width="96" height="34" rx="14" fill="none" stroke="url(#m_visor)" stroke-width="1.5"/>
-
-                    {{-- single cycle-eye (clock face hint) --}}
-                    <circle cx="110" cy="81" r="13" fill="url(#m_eye)"/>
-                    <circle cx="110" cy="81" r="13" fill="none" stroke="#0a0e1a" stroke-width="1.5"/>
-                    <line x1="110" y1="81" x2="110" y2="72" stroke="#0a0e1a" stroke-width="2" stroke-linecap="round">
-                        <animateTransform attributeName="transform" type="rotate" from="0 110 81" to="360 110 81" dur="6s" repeatCount="indefinite"/>
-                    </line>
-                    <line x1="110" y1="81" x2="116" y2="81" stroke="#0a0e1a" stroke-width="1.5" stroke-linecap="round">
-                        <animateTransform attributeName="transform" type="rotate" from="0 110 81" to="360 110 81" dur="2s" repeatCount="indefinite"/>
-                    </line>
-
-                    {{-- mouth: tiny LED bar --}}
-                    <rect x="92" y="118" width="36" height="6" rx="2" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
-                    <rect x="94" y="119.5" width="8" height="3" rx="1" fill="#39ff14" opacity="0.9">
-                        <animate attributeName="opacity" values="0.9;0.3;0.9" dur="2.2s" repeatCount="indefinite"/>
-                    </rect>
-                    <rect x="106" y="119.5" width="8" height="3" rx="1" fill="#00e0ff" opacity="0.7">
-                        <animate attributeName="opacity" values="0.4;0.9;0.4" dur="2.2s" repeatCount="indefinite"/>
-                    </rect>
-                    <rect x="118" y="119.5" width="8" height="3" rx="1" fill="#ff6b1a" opacity="0.5">
-                        <animate attributeName="opacity" values="0.4;0.7;0.4" dur="2.2s" repeatCount="indefinite"/>
-                    </rect>
-
-                    {{-- shoulder / chest dial --}}
-                    <circle cx="110" cy="172" r="24" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>
-                    <circle cx="110" cy="172" r="24" fill="none" stroke="#00e0ff" stroke-width="1.5" stroke-dasharray="6 4" opacity="0.6">
-                        <animateTransform attributeName="transform" type="rotate" from="0 110 172" to="360 110 172" dur="14s" repeatCount="indefinite"/>
-                    </circle>
-                    <text x="110" y="177" text-anchor="middle" font-family="Orbitron, sans-serif" font-size="11" font-weight="700" fill="#00e0ff">TYT</text>
-
-                    {{-- side ear panels --}}
-                    <rect x="40" y="78" width="14" height="34" rx="6" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
-                    <rect x="166" y="78" width="14" height="34" rx="6" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
-                    <circle cx="47" cy="95" r="2.5" fill="#ff6b1a"/>
-                    <circle cx="173" cy="95" r="2.5" fill="#ff6b1a"/>
-                </svg>
+        <div class="preview-goal">
+            <div>
+                <span class="preview-label">Current goal</span>
+                <strong>AWS certification</strong>
+            </div>
+            <div class="preview-goal-progress" aria-label="80 percent of goal pace">
+                <span>80% pace</span>
+                <div><i style="width:80%"></i></div>
             </div>
         </div>
     </div>
-</div>
+</section>
+
+<section class="landing-features" aria-labelledby="features-title">
+    <div class="landing-section-heading">
+        <span class="landing-kicker">Less friction. More clarity.</span>
+        <h2 id="features-title">Everything you need to understand your day</h2>
+        <p>No complicated setup or productivity theatre. Just useful signals from the time you actually logged.</p>
+    </div>
+    <div class="landing-feature-grid">
+        <article>
+            <span class="landing-feature-number">01</span>
+            <h3>Log time your way</h3>
+            <p>Record start, end, and activity in seconds. Split mixed activities and classify productive, wasted, or neutral time.</p>
+        </article>
+        <article>
+            <span class="landing-feature-number">02</span>
+            <h3>See the honest picture</h3>
+            <p>Track efficiency, unlogged gaps, and trends over weeks, months, and years—with scheduled sleep handled fairly.</p>
+        </article>
+        <article>
+            <span class="landing-feature-number">03</span>
+            <h3>Connect work to goals</h3>
+            <p>Link activities to exams, projects, fitness, or learning goals using keywords, then see pace and progress.</p>
+        </article>
+        <article>
+            <span class="landing-feature-number">04</span>
+            <h3>Improve the next day</h3>
+            <p>Use your own history to spot patterns, plan the next block, and turn personal rules into gentle reminders.</p>
+        </article>
+    </div>
+</section>
+
+<section class="landing-how" id="how-it-works" aria-labelledby="how-title">
+    <div class="landing-section-heading">
+        <span class="landing-kicker">A simple feedback loop</span>
+        <h2 id="how-title">Understand first. Improve second.</h2>
+        <p>Time Management Pet is built around reflection, not pressure.</p>
+    </div>
+    <ol class="landing-steps">
+        <li>
+            <span>1</span>
+            <div><h3>Log what happened</h3><p>Use quick countdowns or add time blocks manually. Your history stays organized automatically.</p></div>
+        </li>
+        <li>
+            <span>2</span>
+            <div><h3>See what it means</h3><p>Review where you focused, where you drifted, and which activities moved your goals forward.</p></div>
+        </li>
+        <li>
+            <span>3</span>
+            <div><h3>Make one better decision</h3><p>Adjust tomorrow’s plan with evidence—not guilt. Small, visible improvements compound.</p></div>
+        </li>
+    </ol>
+</section>
+
+<section class="landing-principle" aria-labelledby="principle-title">
+    <div>
+        <span class="landing-kicker">The ideology</span>
+        <h2 id="principle-title">Accountability, not surveillance.</h2>
+        <p>The goal is not to fill every hour. It is to understand it.</p>
+    </div>
+    <ul>
+        <li><strong>Fair by design.</strong> Sleep and neutral time such as meals or commuting do not count against you.</li>
+        <li><strong>Your definitions.</strong> Choose your categories, goals, schedule, and personal rules.</li>
+        <li><strong>Guidance, not judgment.</strong> Trends and suggestions help you decide what to do next.</li>
+    </ul>
+</section>
+
+<section class="landing-timer-intro" aria-labelledby="timer-intro-title">
+    <div>
+        <span class="landing-kicker">Try before you sign up</span>
+        <h2 id="timer-intro-title">Start with one focused session.</h2>
+        <p>Use the simple countdown below. It is the same timer you will find in your dashboard, with a maximum of one hour.</p>
+    </div>
+    <a href="#custom-countdown" class="landing-button landing-button-secondary">Go to the timer <span aria-hidden="true">↓</span></a>
+</section>

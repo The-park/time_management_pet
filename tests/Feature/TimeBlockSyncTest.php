@@ -143,6 +143,26 @@ test('sync validates clock values, duration bounds, and duration consistency', f
     'mismatched end' => [['durationMs' => 7200000], 'blocks.0.durationMs'],
 ]);
 
+test('sync accepts duration precision lost when clock values are truncated to minutes', function () {
+    $user = User::factory()->create();
+    $block = syncBlock(['durationMs' => 3650000]); // 1h 50s vs 1h shown by HH:MM
+
+    $this->actingAs($user)
+        ->postJson('/time-blocks/sync', syncRequest(0, [$block]))
+        ->assertOk()
+        ->assertJsonPath('revision', 1);
+
+    $this->assertDatabaseHas('time_blocks', [
+        'user_id' => $user->id,
+        'external_id' => 'block_1',
+        'duration_seconds' => 3650,
+    ]);
+    $this->actingAs($user)
+        ->getJson('/time-blocks/snapshot')
+        ->assertOk()
+        ->assertJsonPath('blocks.0.durationMs', 3650000);
+});
+
 test('metadata survives round trips and an identical retry is idempotent', function () {
     $user = User::factory()->create();
     $block = syncBlock([

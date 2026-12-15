@@ -82,6 +82,7 @@ class TriggerDailyBackup
 
     private function deliver(User $user, DataExportLog $log, CarbonImmutable $start, CarbonImmutable $end): void
     {
+        $transportAccepted = false;
         try {
             $mailable = new UserDataBackupMail(
                 $user,
@@ -91,19 +92,38 @@ class TriggerDailyBackup
                 DataExportLog::TYPE_AUTO_DAILY,
             );
             Mail::to($user->backup_email_address)->send($mailable);
-            $mailable->markSent();
+            $transportAccepted = true;
+
+            // Mark delivery before post-processing. A failure in the audit or
+            // export code must never cause an accepted email to be sent again.
             $user->forceFill([
                 'backup_auto_last_sent_at' => now(),
                 'backup_last_sent_at' => now(),
             ])->save();
             $user->increment('backup_count');
+            $mailable->markSent();
         } catch (\Throwable $e) {
+            if ($transportAccepted) {
+                $log->forceFill([
+                    'status' => DataExportLog::STATUS_SENT,
+                    'failure_reason' => 'Post-send warning: '.substr($e->getMessage(), 0, 950),
+                ])->saveQuietly();
+                $user->forceFill([
+                    'backup_auto_last_sent_at' => now(),
+                    'backup_last_sent_at' => now(),
+                ])->saveQuietly();
+                Log::warning('Backup was accepted by mail transport but post-processing failed', [
+                    'user_id' => $user->id,
+                    'log_id' => $log->id,
+                    'error' => $e->getMessage(),
+                ]);
+                return;
+            }
+
             $log->forceFill([
                 'status' => DataExportLog::STATUS_FAILED,
                 'failure_reason' => substr($e->getMessage(), 0, 1000),
             ])->save();
-            // Transient failures are eligible for another attempt on the next
-            // request instead of suppressing retries for the rest of the day.
             $user->forceFill(['backup_auto_last_attempt_at' => null])->saveQuietly();
             Log::error('Automatic user-data backup failed', [
                 'user_id' => $user->id,

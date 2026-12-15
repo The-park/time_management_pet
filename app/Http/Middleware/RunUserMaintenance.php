@@ -23,10 +23,10 @@ class RunUserMaintenance
         $user = $request->user();
 
         if ($user && ($user->status ?? 'active') === 'active') {
-            $key = 'maintenance:goals:'.$user->id.':'.now()->format('Y-m-d-H');
+            $key = 'maintenance:goals:'.$user->id;
             $this->maintenance->afterResponse(
                 $key,
-                7200,
+                3600,
                 fn () => $this->lifecycle->markOverdue($user),
             );
         }

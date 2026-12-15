@@ -22,8 +22,8 @@ class RunAdminMaintenance
         // Admin logins and admin data views both trigger the once-daily prune.
         if ($request->user('admin')) {
             $this->maintenance->afterResponse(
-                'maintenance:admin-audit-prune:'.now()->toDateString(),
-                90000,
+                'maintenance:admin-audit-prune',
+                86400,
                 fn () => $this->pruner->prune(90),
             );
         }

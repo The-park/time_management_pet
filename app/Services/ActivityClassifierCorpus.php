@@ -21,6 +21,7 @@ class ActivityClassifierCorpus
 {
     public const PRODUCTIVE = 'productive';
     public const UNPRODUCTIVE = 'unproductive';
+    public const AMBIGUOUS = 'ambiguous';
 
     /**
      * Returns the merged corpus in php-ml's expected shape:

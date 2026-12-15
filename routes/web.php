@@ -11,6 +11,7 @@ use App\Http\Controllers\ActivityClassifierController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\CaptchaController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GoalController;
 use App\Http\Controllers\HistoryController;
 use App\Http\Controllers\ProfileController;
@@ -27,16 +28,12 @@ use Laravel\Fortify\Http\Controllers\RegisteredUserController;
 // every other action prompts them to sign in.
 // The TriggerDailyBackup middleware fires the daily auto-backup mail on
 // the user's first dashboard visit of the day (no cron required).
-Route::get('/', function () {
-    return view('dashboard');
-})
+Route::get('/', [DashboardController::class, '__invoke'])
     ->middleware(\App\Http\Middleware\TriggerDailyBackup::class)
     ->name('dashboard');
 
 // Backwards-compat: anything still pointing at /dashboard lands on /.
-Route::get('/dashboard', function () {
-    return redirect('/');
-});
+Route::redirect('/dashboard', '/');
 
 // Contact / bug-report. Public route — guests can file bug reports too.
 Route::get('/contact', [ContactController::class, 'show'])->name('contact.show');

@@ -49,6 +49,12 @@ jobs:
       - name: Run PHP tests
         run: php artisan test
 
+      - name: Validate Laravel route and view caches
+        run: |
+          php artisan route:cache
+          php artisan view:cache
+          php artisan optimize:clear
+
       - name: Install production-only Composer dependencies
         run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress
 
@@ -125,28 +131,43 @@ jobs:
           password: ${{ secrets.PASSWORD }}
           port: ${{ secrets.PORT }}
           script: |
-            set -e
+            set -Eeuo pipefail
+            trap 'echo "Deployment failed at line $LINENO: $BASH_COMMAND" >&2' ERR
             cd /home/taurius/time.tauriustech.com
+
+            echo "[1/7] Verifying environment and release archive"
             if [ ! -f .env ]; then
               echo "Production .env is missing. Refusing to deploy."
               exit 1
             fi
             test -s chrono-release.tar.gz
             tar -tzf chrono-release.tar.gz > /dev/null
+
+            echo "[2/7] Entering maintenance mode"
             php artisan down || true
+
+            echo "[3/7] Extracting release"
             if ! tar -xzf chrono-release.tar.gz; then
               rm -f chrono-release.tar.gz
               php artisan up || true
               exit 1
             fi
             rm -f chrono-release.tar.gz
+
+            echo "[4/7] Running database migrations"
             if ! php artisan migrate --force; then
               php artisan up || true
               exit 1
             fi
+
+            echo "[5/7] Clearing and rebuilding Laravel caches"
             php artisan optimize:clear
             php artisan config:cache
             php artisan route:cache
             php artisan view:cache
+
+            echo "[6/7] Leaving maintenance mode"
             php artisan up
-            curl --fail --silent --show-error https://time.tauriustech.com/up
+
+            echo "[7/7] Checking production health"
+            curl --fail --silent --show-error --max-time 20 https://time.tauriustech.com/up

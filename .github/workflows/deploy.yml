@@ -127,6 +127,8 @@ jobs:
           cp "$ARCHIVE" "$GITHUB_WORKSPACE/chrono-release.tar.gz"
           test -s "$GITHUB_WORKSPACE/chrono-release.tar.gz"
           ls -lh "$GITHUB_WORKSPACE/chrono-release.tar.gz"
+          SYNC_SERVICE_HASH=$(sha256sum app/Services/TimeBlockSyncService.php | awk '{print $1}')
+          echo "SYNC_SERVICE_HASH=$SYNC_SERVICE_HASH" >> "$GITHUB_ENV"
 
       - name: Copy release artifact via SSH
         uses: appleboy/scp-action@v0.1.7
@@ -174,20 +176,31 @@ jobs:
             fi
             rm -f chrono-release.tar.gz
 
-            echo "[4/7] Running database migrations"
+            echo "[4/8] Verifying deployed sync service"
+            EXPECTED_SYNC_HASH="${{ env.SYNC_SERVICE_HASH }}"
+            ACTUAL_SYNC_HASH=$(sha256sum app/Services/TimeBlockSyncService.php | awk '{print $1}')
+            if [ "$EXPECTED_SYNC_HASH" != "$ACTUAL_SYNC_HASH" ]; then
+              echo "Deployed sync service does not match the tested release."
+              php artisan up || true
+              exit 1
+            fi
+            # Refresh the file timestamp for PHP opcode caches as well.
+            touch app/Services/TimeBlockSyncService.php
+
+            echo "[5/8] Running database migrations"
             if ! php artisan migrate --force; then
               php artisan up || true
               exit 1
             fi
 
-            echo "[5/7] Clearing and rebuilding Laravel caches"
+            echo "[6/8] Clearing and rebuilding Laravel caches"
             php artisan optimize:clear
             php artisan config:cache
             php artisan route:cache
             php artisan view:cache
 
-            echo "[6/7] Leaving maintenance mode"
+            echo "[7/8] Leaving maintenance mode"
             php artisan up
 
-            echo "[7/7] Checking production health"
+            echo "[8/8] Checking production health"
             curl --fail --silent --show-error --max-time 20 https://time.tauriustech.com/up

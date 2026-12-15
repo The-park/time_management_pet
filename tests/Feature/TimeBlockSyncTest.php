@@ -142,6 +142,36 @@ test('sync validates clock values and duration bounds', function (array $overrid
     'excessive duration' => [['durationMs' => 86400001], 'blocks.0.durationMs'],
 ]);
 
+test('sync accepts activity duration independent of the wall clock range', function () {
+    $user = User::factory()->create();
+    $block = syncBlock(['durationMs' => 7200000]);
+
+    $this->actingAs($user)
+        ->postJson('/time-blocks/sync', syncRequest(0, [$block]))
+        ->assertOk()
+        ->assertJsonPath('revision', 1);
+
+    $this->assertDatabaseHas('time_blocks', [
+        'user_id' => $user->id,
+        'external_id' => 'block_1',
+        'duration_seconds' => 7200,
+    ]);
+});
+
+test('same minute start and end do not become an overnight block', function () {
+    $user = User::factory()->create();
+    $block = syncBlock(['start' => '09:00', 'end' => '09:00', 'durationMs' => 45000]);
+
+    $this->actingAs($user)
+        ->postJson('/time-blocks/sync', syncRequest(0, [$block]))
+        ->assertOk();
+
+    $stored = TimeBlock::withoutGlobalScopes()->where('external_id', 'block_1')->first();
+    expect($stored->start_time->toDateTimeString())->toBe('2026-05-09 09:00:00')
+        ->and($stored->end_time->toDateTimeString())->toBe('2026-05-09 09:00:00')
+        ->and($stored->duration_seconds)->toBe(45);
+});
+
 test('sync accepts duration precision lost when clock values are truncated to minutes', function () {
     $user = User::factory()->create();
     $block = syncBlock(['durationMs' => 3650000]); // 1h 50s vs 1h shown by HH:MM

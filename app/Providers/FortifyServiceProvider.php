@@ -6,6 +6,7 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
 use App\Models\User;
+use App\Rules\Captcha;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -72,7 +73,7 @@ class FortifyServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimiter::for('login', function (Request $request): Limit {
-            $email = (string) $request->input('email');
+            $email = mb_strtolower(trim((string) $request->input('email')));
 
             return Limit::perMinute(5)->by($request->ip().'|'.$email);
         });
@@ -82,7 +83,7 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('password-reset', function (Request $request): Limit {
-            $email = (string) $request->input('email');
+            $email = mb_strtolower(trim((string) $request->input('email')));
 
             return Limit::perHour(3)->by($email.'|'.$request->ip());
         });
@@ -125,6 +126,9 @@ class FortifyServiceProvider extends ServiceProvider
         // had no effect on logins until now. SoftDeletes already handles deleted
         // users (the global scope hides them from email lookups).
         Fortify::authenticateUsing(function (Request $request) {
+            $request->validate([
+                'captcha_answer' => ['required', 'string', app(Captcha::class)],
+            ]);
             $user = User::where('email', $request->input('email'))->first();
 
             if (! $user || ! Hash::check((string) $request->input('password'), (string) $user->password)) {

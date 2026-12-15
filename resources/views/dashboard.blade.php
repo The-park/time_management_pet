@@ -2477,64 +2477,230 @@
                         return [];
                     }
                 };
-                const saveBlocks = (blocks) => {
+                const SYNC_KEY = window.ChronoBlockSyncKey || 'chrono.timeBlocksSync.v2';
+                const defaultSyncState = () => ({ revision: 0, pending: [] });
+                const loadSyncState = () => {
                     try {
-                        if (blocks.length === 0) {
-                            localStorage.removeItem(BLOCKS_KEY);
-                        } else {
-                            localStorage.setItem(BLOCKS_KEY, JSON.stringify(blocks));
+                        const parsed = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
+                        if (parsed && Number.isInteger(parsed.revision) && Array.isArray(parsed.pending)) {
+                            return parsed;
                         }
-                    } catch {
-                        /* storage may be disabled */
+                    } catch {}
+                    return defaultSyncState();
+                };
+                const writeSyncState = (state) => {
+                    localStorage.setItem(SYNC_KEY, JSON.stringify(state));
+                    const verified = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
+                    if (!verified || verified.revision !== state.revision
+                        || JSON.stringify(verified.pending) !== JSON.stringify(state.pending)) {
+                        throw new Error('Sync state verification failed');
                     }
-                    scheduleServerSync(blocks);
+                };
+                const writeBlocksLocal = (blocks) => {
+                    if (blocks.length === 0) localStorage.removeItem(BLOCKS_KEY);
+                    else localStorage.setItem(BLOCKS_KEY, JSON.stringify(blocks));
+                    const verified = JSON.parse(localStorage.getItem(BLOCKS_KEY) || '[]');
+                    if (JSON.stringify(verified) !== JSON.stringify(blocks)) {
+                        throw new Error('Block storage verification failed');
+                    }
+                };
+                const syncStatusEl = document.createElement('span');
+                syncStatusEl.className = 'ml-2 text-[0.65rem] text-slate-400';
+                syncStatusEl.setAttribute('role', 'status');
+                syncStatusEl.setAttribute('aria-live', 'polite');
+                blocksCount?.insertAdjacentElement('afterend', syncStatusEl);
+                const setSyncStatus = (text, tone = 'normal') => {
+                    syncStatusEl.textContent = text;
+                    syncStatusEl.classList.toggle('text-rose-300', tone === 'error');
+                    syncStatusEl.classList.toggle('text-emerald-300', tone === 'success');
+                    syncStatusEl.classList.toggle('text-slate-400', tone === 'normal');
+                };
+                const queueMutations = (mutations) => {
+                    const state = loadSyncState();
+                    for (const op of mutations) {
+                        const id = op.type === 'delete' ? op.id : op.block?.id;
+                        if (!id) continue;
+                        state.pending = state.pending.filter((existing) =>
+                            (existing.type === 'delete' ? existing.id : existing.block?.id) !== id
+                        );
+                        if (op.type === 'delete') {
+                            state.pending.push({ type: 'delete', id });
+                        } else if (op.block?.status === 'completed') {
+                            state.pending.push({ type: 'upsert', block: JSON.parse(JSON.stringify(op.block)) });
+                        }
+                    }
+                    writeSyncState(state);
+                    return state;
+                };
+                const saveBlocks = (blocks, mutations = null) => {
+                    try {
+                        writeBlocksLocal(blocks);
+                        if (!window.ChronoAuth?.isAuthenticated) {
+                            setSyncStatus('Local only');
+                            return true;
+                        }
+                        const operations = mutations === null
+                            ? blocks.filter((b) => b.status === 'completed')
+                                .map((block) => ({ type: 'upsert', block }))
+                            : mutations;
+                        const state = queueMutations(operations);
+                        setSyncStatus(state.pending.length > 0 ? `Pending ${state.pending.length} change(s)` : 'Saved', 'normal');
+                        scheduleServerSync();
+                        return true;
+                    } catch {
+                        setSyncStatus('Not saved — browser storage unavailable', 'error');
+                        window.showToast?.('Changes could not be saved safely. Check browser storage and try again.', { tone: 'error' });
+                        return false;
+                    }
                 };
 
-                // Layout-level hydration (layouts/app.blade.php) populates
-                // localStorage from the server BEFORE this script runs, so by
-                // the time we get here, localStorage matches the DB. We just
-                // gate the outgoing sync on the hydration flag in case the
-                // layout script ever fails or is bypassed.
                 let serverSyncTimer = null;
                 let serverSyncInflight = false;
-
-                const scheduleServerSync = (blocks) => {
-                    if (!window.ChronoAuth?.isAuthenticated) return;
-                    // If layout hydration didn't run, refuse to push — better
-                    // to lose a save than to wipe persisted history.
-                    if (!window.ChronoBlocksHydrated) return;
-                    if (serverSyncTimer) clearTimeout(serverSyncTimer);
-                    serverSyncTimer = setTimeout(() => pushServerSync(blocks), 800);
-                };
-                const pushServerSync = async (blocks) => {
-                    if (serverSyncInflight) {
-                        serverSyncTimer = setTimeout(() => pushServerSync(loadBlocks()), 1200);
+                let syncRetryAttempt = 0;
+                let lastSyncError = null;
+                const scheduleServerSync = (delay = 800) => {
+                    if (!window.ChronoAuth?.isAuthenticated || !window.ChronoBlocksHydrated) {
+                        if (window.ChronoHydrationError) setSyncStatus(window.ChronoHydrationError, 'error');
                         return;
                     }
+                    if (serverSyncTimer) clearTimeout(serverSyncTimer);
+                    serverSyncTimer = setTimeout(() => {
+                        serverSyncTimer = null;
+                        pushServerSync();
+                    }, delay);
+                };
+
+                const mergeServerSnapshot = (payload) => {
+                    const latest = loadSyncState();
+                    const byId = new Map((payload.blocks || []).map((block) => [block.id, block]));
+                    const deleted = new Set(payload.deletions || []);
+                    for (const id of deleted) byId.delete(id);
+                    for (const block of loadBlocks()) {
+                        if (!block?.id) continue;
+                        const live = block.status === 'active' || block.status === 'paused';
+                        if (live) byId.set(block.id, block);
+                        else if (!byId.has(block.id) && !deleted.has(block.id)) byId.set(block.id, block);
+                    }
+                    for (const op of latest.pending) {
+                        if (op.type === 'delete') byId.delete(op.id);
+                        else byId.set(op.block.id, op.block);
+                    }
+                    writeBlocksLocal([...byId.values()]);
+                    latest.revision = Number(payload.revision) || 0;
+                    writeSyncState(latest);
+                    window.ChronoServerBlockIds = new Set((payload.blocks || []).map((block) => block.id));
+                    window.ChronoServerDeletionIds = deleted;
+                };
+                const pushServerSync = async ({ keepalive = false } = {}) => {
+                    if (serverSyncInflight || !window.ChronoBlocksHydrated) return;
+                    const state = loadSyncState();
+                    const sent = state.pending.filter((op) =>
+                        op.type === 'delete' || (op.type === 'upsert' && op.block?.status === 'completed')
+                    );
+                    if (sent.length === 0) {
+                        setSyncStatus('Saved', 'success');
+                        return;
+                    }
+
                     serverSyncInflight = true;
+                    setSyncStatus('Saving…');
+                    let nextDelay = null;
                     try {
                         const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
                         const response = await fetch('/time-blocks/sync', {
                             method: 'POST',
                             credentials: 'same-origin',
+                            keepalive,
                             headers: {
                                 'Content-Type': 'application/json',
                                 'Accept': 'application/json',
                                 'X-CSRF-TOKEN': token,
                                 'X-Requested-With': 'XMLHttpRequest',
                             },
-                            body: JSON.stringify({ blocks }),
+                            body: JSON.stringify({
+                                baseRevision: state.revision,
+                                blocks: sent.filter((op) => op.type === 'upsert').map((op) => op.block),
+                                deletedIds: sent.filter((op) => op.type === 'delete').map((op) => op.id),
+                            }),
                         });
+                        const payload = await response.json().catch(() => ({}));
                         if (response.status === 401 || response.status === 419) {
                             window.ChronoAuthSessionExpired?.();
                             return;
                         }
-                    } catch {
-                        /* offline or transient — next save will retry */
+                        if (response.status === 409 && payload.error === 'revision_conflict') {
+                            mergeServerSnapshot(payload);
+                            syncRetryAttempt = 0;
+                            setSyncStatus('Merged newer changes; retrying…');
+                            nextDelay = 0;
+                        } else if (response.status === 422) {
+                            const message = payload.message || 'Some changes need correction before they can sync.';
+                            setSyncStatus('Sync needs attention', 'error');
+                            if (lastSyncError !== message) window.showToast?.(message, { tone: 'error' });
+                            lastSyncError = message;
+                        } else {
+                            if (!response.ok || payload.ok !== true) {
+                                throw new Error(payload.message || `Sync failed (${response.status})`);
+                            }
+                            const sentSignatures = new Set(sent.map((op) => JSON.stringify(op)));
+                            const latest = loadSyncState();
+                            latest.pending = latest.pending.filter((op) => !sentSignatures.has(JSON.stringify(op)));
+                            latest.revision = Number(payload.revision) || state.revision;
+                            writeSyncState(latest);
+                            window.ChronoServerBlockIds = new Set([
+                                ...(window.ChronoServerBlockIds || []),
+                                ...sent.filter((op) => op.type === 'upsert').map((op) => op.block.id),
+                            ]);
+                            const deleted = window.ChronoServerDeletionIds || new Set();
+                            for (const op of sent) {
+                                if (op.type === 'delete') {
+                                    deleted.add(op.id);
+                                    window.ChronoServerBlockIds.delete(op.id);
+                                } else deleted.delete(op.block.id);
+                            }
+                            window.ChronoServerDeletionIds = deleted;
+                            syncRetryAttempt = 0;
+                            lastSyncError = null;
+                            setSyncStatus(latest.pending.length ? `Pending ${latest.pending.length} change(s)` : 'Saved', 'success');
+                            if (latest.pending.length) nextDelay = 0;
+                        }
+                    } catch (error) {
+                        const message = error?.message || 'Sync failed';
+                        setSyncStatus('Sync failed — retrying', 'error');
+                        if (lastSyncError !== message) {
+                            window.showToast?.('Changes are saved locally. Server sync failed and will retry.', { tone: 'warn' });
+                            lastSyncError = message;
+                        }
+                        nextDelay = Math.min(30000, 1000 * (2 ** syncRetryAttempt));
+                        syncRetryAttempt = Math.min(5, syncRetryAttempt + 1);
                     } finally {
                         serverSyncInflight = false;
+                        if (nextDelay !== null && loadSyncState().pending.length > 0) {
+                            scheduleServerSync(nextDelay);
+                        }
                     }
                 };
+                window.addEventListener('pagehide', () => {
+                    if (loadSyncState().pending.length > 0) pushServerSync({ keepalive: true });
+                });
+                window.addEventListener('chrono:sync:changed', () => scheduleServerSync(0));
+
+                // Upload legacy local-only completed blocks once. Live timers
+                // deliberately remain local until they complete.
+                if (window.ChronoAuth?.isAuthenticated) {
+                    const initialSync = loadSyncState();
+                    const pendingIds = new Set(initialSync.pending.map((op) => op.type === 'delete' ? op.id : op.block?.id));
+                    const knownIds = window.ChronoServerBlockIds || new Set();
+                    const deletedIds = window.ChronoServerDeletionIds || new Set();
+                    const legacyLocal = loadBlocks().filter((block) => block.status === 'completed'
+                        && !knownIds.has(block.id) && !deletedIds.has(block.id) && !pendingIds.has(block.id));
+                    if (legacyLocal.length) {
+                        queueMutations(legacyLocal.map((block) => ({ type: 'upsert', block })));
+                        scheduleServerSync(0);
+                    } else if (initialSync.pending.length) scheduleServerSync(0);
+                }
+                if (window.ChronoHydrationError) setSyncStatus(window.ChronoHydrationError, 'error');
+
                 const dispatchChange = () => {
                     window.dispatchEvent(new CustomEvent('chrono:blocks:changed'));
                 };
@@ -2954,7 +3120,8 @@
                     };
                     const blocks = loadBlocks();
                     blocks.push(block);
-                    saveBlocks(blocks);
+                    const mutations = block.status === 'completed' ? [{ type: 'upsert', block }] : [];
+                    if (!saveBlocks(blocks, mutations)) return null;
                     render();
                     dispatchChange();
                     return block;
@@ -2966,7 +3133,8 @@
                         if (!payload) continue;
                         const cleaned = { ...payload };
                         delete cleaned.allowSplit;
-                        added.push(add(cleaned));
+                        const addedBlock = add(cleaned);
+                        if (addedBlock) added.push(addedBlock);
                     }
                     return added;
                 };
@@ -2975,13 +3143,14 @@
                     const block = blocks.find((b) => b.id === id);
                     if (!block) return;
                     Object.assign(block, updates);
-                    saveBlocks(blocks);
+                    const mutations = block.status === 'completed' ? [{ type: 'upsert', block }] : [];
+                    if (!saveBlocks(blocks, mutations)) return;
                     render();
                     dispatchChange();
                 };
                 const remove = (id) => {
                     const blocks = loadBlocks().filter((b) => b.id !== id);
-                    saveBlocks(blocks);
+                    if (!saveBlocks(blocks, [{ type: 'delete', id }])) return;
                     render();
                     dispatchChange();
                 };
@@ -5581,6 +5750,10 @@
                                 label: label || 'Custom countdown',
                                 status: 'active',
                             });
+                            if (!block) {
+                                showCcError('The countdown could not be saved. Check browser storage and try again.');
+                                return;
+                            }
                             blockId = block.id;
                         }
                     }

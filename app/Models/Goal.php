@@ -70,7 +70,7 @@ class Goal extends Model
      */
     public function timeBlocks()
     {
-        return TimeBlock::query()
+        return TimeBlock::withoutGlobalScopes()
             ->where('user_id', $this->user_id)
             ->whereBetween('start_time', [
                 CarbonImmutable::parse($this->start_date)->startOfDay(),

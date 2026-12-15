@@ -1,37 +1,124 @@
-name: Deploy Laravel to TMD Hosting Time
+name: Test and deploy Laravel
 
-# 1. THE TRIGGER: This tells GitHub to run this script ONLY when you push to the 'main' branch.
 on:
   push:
-    branches: [ main ]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
 
 jobs:
-  deploy:
+  test-and-deploy:
     runs-on: ubuntu-latest
-
     steps:
-    # 2. GET CODE: GitHub downloads a fresh copy of your code onto its temporary server.
-    - name: Checkout Code
-      uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    # 3. PREPARE PHP: Laravel needs PHP to install its dependencies.
-    - name: Setup PHP
-      uses: shivammathur/setup-php@v2
-      with:
-        php-version: '8.2' # Update this if your Laravel uses PHP 8.1 or 8.3
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, dom, fileinfo, intl, mbstring, openssl, pdo_sqlite, sqlite3, xml, zip
+          coverage: none
 
-    # 4. INSTALL LARAVEL PACKAGES: Runs composer to build the vendor folder.
-    - name: Install Composer Dependencies
-      run: composer install --no-dev --optimize-autoloader
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
 
-    # 5. UPLOAD TO SERVER: Securely copies files to TMD Hosting using your secrets.
-    - name: Copy files via SSH
-      uses: appleboy/scp-action@v0.1.7
-      with:
-        host: ${{ secrets.HOST }}
-        username: ${{ secrets.USERNAME }}
-        password: ${{ secrets.PASSWORD }}
-        port: ${{ secrets.PORT }}
-        source: "."
-        # VERY IMPORTANT: Update "YOUR_CPANEL_USERNAME" below to your actual cPanel username!
-        target: "/home/taurius/time.tauriustech.com"
+      - name: Install application dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Prepare test environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Run JavaScript regression tests
+        run: npm run test:js
+
+      - name: Build production frontend
+        run: npm run build
+
+      - name: Run PHP tests
+        run: php artisan test
+
+      - name: Install production-only Composer dependencies
+        run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+
+      - name: Create production-only release artifact
+        run: |
+          rm -f .env
+          rm -rf node_modules
+          test ! -f .env
+          test ! -d node_modules
+          tar \
+            --exclude='./release.tar.gz' \
+            --exclude='./.git' \
+            --exclude='./.github' \
+            --exclude='./.claude' \
+            --exclude='./tests' \
+            --exclude='./phpunit.xml' \
+            --exclude='./bugs.md' \
+            --exclude='./node_modules' \
+            --exclude='./.env' \
+            --exclude='./.env.*' \
+            --exclude='./auth.json' \
+            --exclude='./public/hot' \
+            --exclude='./storage/*.key' \
+            --exclude='./storage/logs/*.log' \
+            --exclude='./storage/framework/sessions/*' \
+            --exclude='./storage/framework/cache/data/*' \
+            --exclude='./storage/framework/views/*.php' \
+            --exclude='./bootstrap/cache/config.php' \
+            --exclude='./bootstrap/cache/routes-*.php' \
+            --exclude='./bootstrap/cache/events.php' \
+            -czf release.tar.gz .
+
+      - name: Copy release artifact via SSH
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          password: ${{ secrets.PASSWORD }}
+          port: ${{ secrets.PORT }}
+          source: "release.tar.gz"
+          target: "/home/taurius/time.tauriustech.com"
+
+      - name: Extract, migrate, rebuild caches, and verify production
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          password: ${{ secrets.PASSWORD }}
+          port: ${{ secrets.PORT }}
+          script: |
+            set -e
+            cd /home/taurius/time.tauriustech.com
+            if [ ! -f .env ]; then
+              echo "Production .env is missing. Refusing to deploy."
+              exit 1
+            fi
+            php artisan down || true
+            if ! tar -xzf release.tar.gz; then
+              rm -f release.tar.gz
+              php artisan up || true
+              exit 1
+            fi
+            rm -f release.tar.gz
+            if ! php artisan migrate --force; then
+              php artisan up || true
+              exit 1
+            fi
+            php artisan optimize:clear
+            php artisan config:cache
+            php artisan route:cache
+            php artisan view:cache
+            php artisan up
+            curl --fail --silent --show-error https://time.tauriustech.com/up

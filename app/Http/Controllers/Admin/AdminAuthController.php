@@ -26,7 +26,7 @@ class AdminAuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        $throttleKey = $request->ip().'|'.$request->input('email');
+        $throttleKey = $request->ip().'|'.mb_strtolower(trim((string) $request->input('email')));
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);

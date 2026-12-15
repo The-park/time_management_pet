@@ -20,6 +20,7 @@ return [
     'limiters' => [
         'login' => 'login',
         'two-factor' => 'two-factor',
+        'verification' => 'verification.send',
     ],
 
     'views' => true,

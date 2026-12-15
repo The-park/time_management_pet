@@ -36,7 +36,7 @@ class CrossPageTimeAccountingTest extends TestCase
         ]);
     }
 
-    public function test_goal_breakdown_keeps_neutral_time_out_of_unlogged(): void
+    public function test_goal_progress_excludes_neutral_while_window_utilization_tracks_it(): void
     {
         Carbon::setTestNow(Carbon::create(2026, 6, 22, 10, 0, 0, 'UTC'));
         $user = $this->user();
@@ -69,14 +69,14 @@ class CrossPageTimeAccountingTest extends TestCase
         $response->assertOk();
         $breakdown = $response->viewData('activityBreakdown');
         $this->assertSame(0.0, $breakdown['productive_hours']);
-        $this->assertSame(1.0, $breakdown['neutral_hours']);
+        $this->assertSame(0.0, $breakdown['neutral_hours']);
         $this->assertSame(0.0, $breakdown['wasted_hours']);
-        $this->assertSame(3.0, $breakdown['unlogged_awake_hours']);
+        $this->assertSame(4.0, $breakdown['unlogged_awake_hours']);
 
         $window = $response->viewData('windowUtilization');
         $this->assertSame(1.0, $window['neutral_hours']);
         $this->assertSame(3.0, $window['unlogged_awake_hours']);
-        $this->assertSame(1.0, $window['goal_credited_hours']);
+        $this->assertSame(0.0, $window['goal_credited_hours']);
     }
 
     public function test_admin_day_uses_elapsed_sleep_and_neutral_time(): void

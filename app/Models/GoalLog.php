@@ -16,6 +16,7 @@ class GoalLog extends Model
     public const ACTION_SHORTENED = 'shortened';
     public const ACTION_COMPLETED = 'completed';
     public const ACTION_ABANDONED = 'abandoned';
+    public const ACTION_MISSED = 'missed';
     public const ACTION_REOPENED = 'reopened';
 
     protected $fillable = [
@@ -62,6 +63,7 @@ class GoalLog extends Model
             self::ACTION_SHORTENED => 'Shortened deadline',
             self::ACTION_COMPLETED => 'Completed',
             self::ACTION_ABANDONED => 'Abandoned',
+            self::ACTION_MISSED => 'Marked missed',
             self::ACTION_REOPENED => 'Reopened',
             default => ucfirst(str_replace('_', ' ', $this->action)),
         };

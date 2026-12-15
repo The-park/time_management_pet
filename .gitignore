@@ -62,3 +62,4 @@ pnpm-debug.log*
 # ─── In-repo developer notes & scratch (not for production) ───────────
 /developing pet
 /rule to build
+bugs.md

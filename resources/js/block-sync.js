@@ -18,8 +18,13 @@
  */
 (() => {
     const KEY = 'chrono.timeBlocks.v1';
+    const SYNC_KEY = 'chrono.timeBlocksSync.v2';
 
     window.addEventListener('storage', (e) => {
+        if (e.key === SYNC_KEY) {
+            window.dispatchEvent(new CustomEvent('chrono:sync:changed'));
+            return;
+        }
         if (e.key !== KEY) return;
         // Re-broadcast so the page-specific render() / updateAll()
         // listeners pick up the cross-tab change without a refresh.

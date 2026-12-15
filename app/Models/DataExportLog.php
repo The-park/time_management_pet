@@ -13,9 +13,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *     job (we read `users.backup_last_sent_at` for that, but the log is
  *     also queryable as a cross-check).
  *
- * `status` is 'queued' the moment the controller enqueues the job, then
- * flips to 'sent' or 'failed' inside the Mailable. The Mailable runs on
- * the queue, so the user's HTTP request returns immediately.
+ * `status` is 'queued' when a backup is claimed, then flips to 'sent'
+ * only after the mail transport accepts it, or to 'failed' when delivery
+ * throws. Automatic delivery runs after the dashboard HTTP response.
  */
 class DataExportLog extends Model
 {

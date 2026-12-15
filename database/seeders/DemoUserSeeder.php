@@ -40,7 +40,7 @@ class DemoUserSeeder extends Seeder
         for ($i = 0; $i < 7; $i++) {
             $day = $startDay->copy()->addDays($i);
 
-            DailyGoal::updateOrCreate(
+            DailyGoal::withoutGlobalScopes()->updateOrCreate(
                 ['user_id' => $user->id, 'date' => $day->toDateString()],
                 ['goal_text' => 'Focus on the main milestone and close loops early.']
             );

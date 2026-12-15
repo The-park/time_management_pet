@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\AdminAuditLog;
+use App\Services\AdminAuditPruner;
 use Illuminate\Console\Command;
 
 class PruneAdminAuditCommand extends Command
@@ -13,7 +14,7 @@ class PruneAdminAuditCommand extends Command
 
     protected $description = 'Delete admin_audit_log entries older than the retention window.';
 
-    public function handle(): int
+    public function handle(AdminAuditPruner $pruner): int
     {
         $days = max(1, (int) $this->option('days'));
         $cutoff = now()->subDays($days);
@@ -26,7 +27,7 @@ class PruneAdminAuditCommand extends Command
             return self::SUCCESS;
         }
 
-        $deleted = $base->delete();
+        $deleted = $pruner->prune($days);
 
         $this->info("Pruned {$deleted} entries older than {$days} days (cutoff {$cutoff->toDateTimeString()}).");
 

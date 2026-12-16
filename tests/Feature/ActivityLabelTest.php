@@ -41,6 +41,24 @@ class ActivityLabelTest extends TestCase
         ]);
     }
 
+    public function test_create_uses_the_category_default_color_when_color_is_omitted(): void
+    {
+        $user = $this->user();
+
+        $this->actingAs($user)->post('/labels', [
+            'name' => 'Study',
+            'category' => 'productive',
+        ])->assertRedirect(route('labels.index'));
+
+        $this->assertDatabaseHas('activity_labels', [
+            'user_id' => $user->id,
+            'name' => 'Study',
+            'category' => 'productive',
+            'color' => '#0f766e',
+            'is_archived' => false,
+        ]);
+    }
+
     public function test_duplicate_names_are_rejected_case_insensitively(): void
     {
         $user = $this->user();

@@ -30,6 +30,7 @@ class TimeBlockSyncController extends Controller
             'blocks.*.durationMs' => ['required', 'integer', 'min:0', 'max:86400000'],
             'blocks.*.label' => ['nullable', 'string', 'max:500'],
             'blocks.*.category' => ['nullable', 'string', 'in:productive,wasted,neutral'],
+            'blocks.*.customLabelId' => ['nullable', 'integer', 'min:1'],
             'blocks.*.categoryManual' => ['nullable', 'boolean'],
             'blocks.*.auto_filled' => ['nullable', 'boolean'],
             'blocks.*.status' => ['required', 'string', 'in:completed'],
@@ -40,7 +41,7 @@ class TimeBlockSyncController extends Controller
             'deletedIds.*' => ['string', 'max:64', 'distinct'],
         ]);
 
-        $records = $this->sync->normalizeBlocks($data['blocks']);
+        $records = $this->sync->normalizeBlocks($data['blocks'], $request->user());
         $result = $this->sync->apply(
             $request->user(),
             (int) $data['baseRevision'],

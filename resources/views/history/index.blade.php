@@ -201,6 +201,9 @@
                     block?.category === 'wasted'
                         ? 'wasted'
                         : (block?.category === 'neutral' ? 'neutral' : 'productive');
+                const activityLabelChip = (block) => block?.customLabelName
+                    ? `<span class="ml-2 inline-flex items-center rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[0.65rem] text-cyan-200"># ${escapeHtml(block.customLabelName)}</span>`
+                    : '';
                 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
                     'July', 'August', 'September', 'October', 'November', 'December'];
                 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -282,7 +285,7 @@
                     return daysInMonth(year, month);
                 };
                 const buildMonthCsv = (year, month) => {
-                    const header = ['Date', 'Start', 'End', 'Duration', 'Reason', 'Category'];
+                    const header = ['Date', 'Start', 'End', 'Duration', 'Reason', 'Activity Label', 'Category'];
                     const lines = [header.join(',')];
                     const blocks = loadBlocks()
                         .filter((b) => b && b.status === 'completed' && b.date && b.date.startsWith(`${year}-${pad(month)}-`))
@@ -304,7 +307,7 @@
                         const date = `${year}-${pad(month)}-${pad(day)}`;
                         const dayBlocks = byDate.get(date) || [];
                         if (dayBlocks.length === 0) {
-                            lines.push([date, '', '', '', 'No blocks logged', ''].map(csvEscape).join(','));
+                            lines.push([date, '', '', '', 'No blocks logged', '', ''].map(csvEscape).join(','));
                             emptyDayRows += 1;
                             continue;
                         }
@@ -319,6 +322,7 @@
                                 b.end ? formatTime12(b.end) : '',
                                 formatDuration(b.durationMs || 0),
                                 b.label || 'Time block',
+                                b.customLabelName || '',
                                 category,
                             ].map(csvEscape).join(','));
                             copiedBlockRows += 1;
@@ -613,6 +617,7 @@
                                 `<span class="text-slate-100 tabular-nums">${escapeHtml(formatTime12(b.start))} – ${escapeHtml(formatTime12(b.end))}</span>` +
                                 `<span class="text-slate-500 tabular-nums">(${escapeHtml(formatDuration(b.durationMs || 0))})</span>` +
                                 `<span class="text-slate-300">${escapeHtml(b.label || 'Time block')}</span>` +
+                                activityLabelChip(b) +
                                 chip +
                                 `</li>`;
                         }).join('');
@@ -909,9 +914,10 @@
                                 if (bc !== cat) continue;
                             }
                         }
-                        const label = b.label || '';
                         if (q) {
-                            if (label.toLowerCase().indexOf(q) === -1) continue;
+                            const activityText = (b.label || '').toLowerCase();
+                            const customLabelText = (b.customLabelName || '').toLowerCase();
+                            if (activityText.indexOf(q) === -1 && customLabelText.indexOf(q) === -1) continue;
                         }
                         results.push(b);
                     }
@@ -979,6 +985,7 @@
                                 <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[0.65rem] uppercase tracking-wider border ${chipClass}">
                                     <span class="inline-block h-1.5 w-1.5 rounded-full ${dotClass} mr-1.5"></span>${chipText}
                                 </span>
+                                ${activityLabelChip(b)}
                                 <span class="text-slate-200 break-words">${labelHtml}</span>
                             </a>`;
                         }).join('');

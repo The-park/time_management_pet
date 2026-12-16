@@ -72,6 +72,7 @@ class HistoryController extends Controller
                 'durationMs' => $durationMs,
                 'durationLabel' => $this->formatDuration($durationMs),
                 'reason' => (string) ($b->reason ?? ''),
+                'customLabelName' => $b->custom_label_name,
                 'category' => $rowCat,
             ];
         }

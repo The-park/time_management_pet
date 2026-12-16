@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AdminQuoteController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\AdministratorController;
 use App\Http\Controllers\ActivityClassifierController;
+use App\Http\Controllers\ActivityLabelController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
@@ -112,6 +113,13 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/time-blocks/sync', [TimeBlockSyncController::class, 'sync'])
         ->middleware('throttle:60,1')
         ->name('time-blocks.sync');
+
+    Route::get('/labels', [ActivityLabelController::class, 'index'])->name('labels.index');
+    Route::post('/labels', [ActivityLabelController::class, 'store'])->name('labels.store');
+    Route::get('/labels/{activityLabel}/edit', [ActivityLabelController::class, 'edit'])->name('labels.edit');
+    Route::put('/labels/{activityLabel}', [ActivityLabelController::class, 'update'])->name('labels.update');
+    Route::post('/labels/{activityLabel}/archive', [ActivityLabelController::class, 'archive'])->name('labels.archive');
+    Route::post('/labels/{activityLabel}/unarchive', [ActivityLabelController::class, 'unarchive'])->name('labels.unarchive');
 
     Route::get('/goals', [GoalController::class, 'index'])->name('goals.index');
     Route::get('/goals/create', [GoalController::class, 'create'])->name('goals.create');

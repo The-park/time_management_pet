@@ -10,7 +10,12 @@
         $wakeTime = $user?->wake_up_time ? substr($user->wake_up_time, 0, 5) : '07:00';
         $wakeTimeDisplay = \Carbon\Carbon::createFromFormat('H:i', $wakeTime)->format('g:i A');
         $timezone = $user?->timezone ?? 'UTC';
-        $activityLabels = \App\Models\ActivityLabel::query()->orderBy('is_archived')->orderBy('name')->get(['id', 'name', 'category', 'color', 'is_archived']);
+        $activityLabels = $user
+            ? \App\Models\ActivityLabel::query()
+                ->orderBy('is_archived')
+                ->orderBy('name')
+                ->get(['id', 'name', 'category', 'color', 'is_archived'])
+            : collect();
         [$endH, $endM] = array_map('intval', explode(':', $endTime));
         [$wakeH, $wakeM] = array_map('intval', explode(':', $wakeTime));
         $endMinsRef = $endH * 60 + $endM;

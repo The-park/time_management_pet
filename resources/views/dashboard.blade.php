@@ -1748,6 +1748,16 @@
                 ])
                 ->values();
         }
+
+        $activityLabelsForJs = $activityLabels
+            ->map(fn ($label) => [
+                'id' => $label->id,
+                'name' => $label->name,
+                'category' => $label->category,
+                'color' => $label->color,
+                'archived' => $label->is_archived,
+            ])
+            ->values();
     @endphp
     @push('scripts')
         <script>
@@ -1758,13 +1768,7 @@
                 signupTimestamp: @json($signupTimestamp),
                 signupDateLabel: @json($signupDateLabel),
                 activeGoals: @json($activeGoalsForJs),
-                activityLabels: @json($activityLabels->map(fn ($label) => [
-                    'id' => $label->id,
-                    'name' => $label->name,
-                    'category' => $label->category,
-                    'color' => $label->color,
-                    'archived' => $label->is_archived,
-                ])->values()),
+                activityLabels: @json($activityLabelsForJs),
                 // Used by Last-7-Days tiles to link past days to their
                 // read-only detail report. {date} is replaced client-side.
                 dayDetailUrl: @json(route('history.day', ['date' => '__DATE__'])),

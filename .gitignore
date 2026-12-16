@@ -31,7 +31,8 @@ Homestead.yaml
 /.fleet
 /.idea
 /.nova
-/.vscode
+/.vscode/*
+!/.vscode/settings.json
 /.zed
 .phpactor.json
 *.sublime-*

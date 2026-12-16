@@ -125,7 +125,7 @@ class ActivityLabelController extends Controller
         if ($data['name'] === '') {
             throw ValidationException::withMessages(['name' => 'Label name cannot be blank.']);
         }
-        $data['color'] = $data['color'] ?: self::CATEGORY_COLORS[$data['category']];
+        $data['color'] = ($data['color'] ?? null) ?: self::CATEGORY_COLORS[$data['category']];
         return $data;
     }
 

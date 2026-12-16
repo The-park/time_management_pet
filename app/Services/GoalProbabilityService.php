@@ -146,11 +146,11 @@ class GoalProbabilityService
 
     public function tier(float $percent): array
     {
-        if ($percent >= 80) return ['key' => 'high', 'label' => 'On track', 'color' => 'emerald', 'hex' => '#10b981'];
-        if ($percent >= 60) return ['key' => 'good', 'label' => 'Looking good', 'color' => 'sky', 'hex' => '#38bdf8'];
-        if ($percent >= 40) return ['key' => 'caution', 'label' => 'Caution', 'color' => 'amber', 'hex' => '#f59e0b'];
-        if ($percent >= 20) return ['key' => 'warning', 'label' => 'Warning', 'color' => 'orange', 'hex' => '#fb923c'];
-        return ['key' => 'critical', 'label' => 'Critical', 'color' => 'rose', 'hex' => '#f43f5e'];
+        if ($percent >= 80) return ['key' => 'high', 'label' => 'On track', 'color' => 'emerald', 'hex' => '#047857'];
+        if ($percent >= 60) return ['key' => 'good', 'label' => 'Looking good', 'color' => 'sky', 'hex' => '#0369a1'];
+        if ($percent >= 40) return ['key' => 'caution', 'label' => 'Caution', 'color' => 'amber', 'hex' => '#854d0e'];
+        if ($percent >= 20) return ['key' => 'warning', 'label' => 'Warning', 'color' => 'orange', 'hex' => '#b45309'];
+        return ['key' => 'critical', 'label' => 'Critical', 'color' => 'rose', 'hex' => '#be123c'];
     }
 
     public function alertLevel(Goal $goal, array $result): ?string

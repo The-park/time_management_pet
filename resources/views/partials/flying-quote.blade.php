@@ -41,15 +41,14 @@
                 max-width: min(360px, 80vw);
                 padding: 0.6rem 1.1rem;
                 border-radius: 999px;
-                background: rgba(15, 23, 42, 0.78);
+                background: rgba(255, 255, 255, 0.96);
                 backdrop-filter: blur(6px);
-                color: #e2e8f0;
+                color: var(--app-ink);
                 font-size: 0.85rem;
                 line-height: 1.35;
                 text-align: center;
-                border: 1px solid rgba(16, 185, 129, 0.28);
-                box-shadow: 0 0 18px rgba(16, 185, 129, 0.22),
-                            0 0 36px rgba(0, 224, 255, 0.15);
+                border: 1px solid rgba(15, 118, 110, 0.28);
+                box-shadow: 0 12px 30px -18px rgba(20, 33, 58, 0.3);
                 animation: chrono-quote-rise 28s linear forwards;
             }
             .chrono-flying-quote .chrono-flying-quote-meta {
@@ -69,11 +68,10 @@
                 width: min(760px, calc(100vw - 1.5rem));
                 padding: 0.55rem;
                 border-radius: 1rem;
-                border: 1px solid rgba(0, 224, 255, 0.22);
-                background: rgba(8, 13, 26, 0.9);
-                color: #dbeafe;
-                box-shadow: 0 18px 40px -24px rgba(0, 224, 255, 0.75),
-                            0 0 0 1px rgba(15, 23, 42, 0.9) inset;
+                border: 1px solid var(--app-line);
+                background: rgba(255, 255, 255, 0.96);
+                color: var(--app-ink);
+                box-shadow: 0 18px 40px -24px rgba(20, 33, 58, 0.3);
                 backdrop-filter: blur(12px);
                 font-size: 0.86rem;
                 line-height: 1.25;
@@ -86,21 +84,21 @@
             .chrono-last-log-timer__item {
                 min-width: 0;
                 border-radius: 0.75rem;
-                border: 1px solid rgba(148, 163, 184, 0.16);
-                background: rgba(15, 23, 42, 0.74);
+                border: 1px solid var(--app-line);
+                background: #f8fafc;
                 padding: 0.55rem 0.7rem;
             }
             .chrono-last-log-timer__label {
                 display: block;
                 margin-bottom: 0.15rem;
-                color: #94a3b8;
+                color: var(--app-muted);
                 font-size: 0.62rem;
                 font-weight: 700;
                 letter-spacing: 0.14em;
                 text-transform: uppercase;
             }
             .chrono-last-log-timer__value {
-                color: #e2e8f0;
+                color: var(--app-ink);
                 font-weight: 600;
             }
             .chrono-last-log-timer__value strong {
@@ -110,7 +108,7 @@
                 letter-spacing: 0.02em;
             }
             .chrono-last-log-timer__sub {
-                color: #64748b;
+                color: var(--app-muted);
                 font-size: 0.68rem;
                 margin-top: 0.2rem;
             }
@@ -122,45 +120,45 @@
                 letter-spacing: 0.03em;
             }
             .chrono-last-log-timer[data-gap-tone="watch"] .chrono-last-log-timer__item:first-child {
-                border-color: rgba(251, 191, 36, 0.46);
-                box-shadow: 0 0 20px rgba(251, 191, 36, 0.12);
+                border-color: rgba(133, 77, 14, 0.35);
+                box-shadow: 0 0 20px rgba(133, 77, 14, 0.08);
             }
             .chrono-last-log-timer[data-gap-tone="watch"] .chrono-last-log-timer__item:first-child strong {
-                color: #fbbf24;
+                color: #854d0e;
             }
             .chrono-last-log-timer[data-gap-tone="warm"] .chrono-last-log-timer__item:first-child {
-                border-color: rgba(251, 146, 60, 0.52);
-                box-shadow: 0 0 22px rgba(251, 146, 60, 0.15);
+                border-color: rgba(180, 83, 9, 0.4);
+                box-shadow: 0 0 22px rgba(180, 83, 9, 0.1);
             }
             .chrono-last-log-timer[data-gap-tone="warm"] .chrono-last-log-timer__item:first-child strong {
-                color: #fb923c;
+                color: #b45309;
             }
             .chrono-last-log-timer[data-gap-tone="danger"] .chrono-last-log-timer__item:first-child {
-                border-color: rgba(251, 113, 133, 0.58);
-                box-shadow: 0 0 26px rgba(251, 113, 133, 0.18);
+                border-color: rgba(190, 18, 60, 0.4);
+                box-shadow: 0 0 26px rgba(190, 18, 60, 0.1);
             }
             .chrono-last-log-timer[data-gap-tone="danger"] .chrono-last-log-timer__item:first-child strong {
-                color: #fb7185;
+                color: #be123c;
             }
             .chrono-last-log-timer[data-day-tone="watch"] .chrono-last-log-timer__item:last-child {
-                border-color: rgba(251, 191, 36, 0.46);
+                border-color: rgba(133, 77, 14, 0.35);
             }
             .chrono-last-log-timer[data-day-tone="watch"] .chrono-last-log-timer__count {
-                color: #fbbf24;
+                color: #854d0e;
             }
             .chrono-last-log-timer[data-day-tone="warm"] .chrono-last-log-timer__item:last-child {
-                border-color: rgba(251, 146, 60, 0.52);
+                border-color: rgba(180, 83, 9, 0.4);
             }
             .chrono-last-log-timer[data-day-tone="warm"] .chrono-last-log-timer__count {
-                color: #fb923c;
+                color: #b45309;
             }
             .chrono-last-log-timer[data-day-tone="danger"] .chrono-last-log-timer__item:last-child {
-                border-color: rgba(251, 113, 133, 0.62);
-                box-shadow: 0 0 28px rgba(251, 113, 133, 0.2);
+                border-color: rgba(190, 18, 60, 0.45);
+                box-shadow: 0 0 28px rgba(190, 18, 60, 0.12);
             }
             .chrono-last-log-timer[data-day-tone="danger"] .chrono-last-log-timer__count {
-                color: #fb7185;
-                text-shadow: 0 0 16px rgba(251, 113, 133, 0.5);
+                color: #be123c;
+                text-shadow: none;
             }
             .chrono-last-log-timer[hidden] {
                 display: none;

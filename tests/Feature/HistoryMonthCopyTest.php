@@ -6,7 +6,7 @@ test('history month view exposes copy month csv action', function () {
     expect($source)
         ->toContain('data-copy-month-csv')
         ->toContain('Copy month')
-        ->toContain("const header = ['Date', 'Start', 'End', 'Duration', 'Reason', 'Category']");
+        ->toContain("const header = ['Date', 'Start', 'End', 'Duration', 'Reason', 'Activity Label', 'Category']");
 });
 
 test('history month csv copies full completed months and current month through today', function () {

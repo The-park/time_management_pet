@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\TimeBlock;
+use App\Models\ActivityLabel;
 use App\Models\TimeBlockDeletion;
 use App\Models\User;
 use Carbon\Carbon;
@@ -43,6 +44,8 @@ class TimeBlockSyncService
             'durationMs' => (int) $block->duration_seconds * 1000,
             'label' => (string) ($block->reason ?? ''),
             'category' => $block->category,
+            'customLabelId' => $block->custom_label_id,
+            'customLabelName' => $block->custom_label_name,
             'categoryManual' => (bool) $block->category_manual,
             'auto_filled' => (bool) $block->auto_filled,
             'status' => 'completed',
@@ -52,9 +55,13 @@ class TimeBlockSyncService
         ];
     }
 
-    public function normalizeBlocks(array $blocks): array
+    public function normalizeBlocks(array $blocks, User $user): array
     {
         $records = [];
+        $labels = ActivityLabel::withoutGlobalScopes()
+            ->where('user_id', $user->id)
+            ->get()
+            ->keyBy('id');
 
         foreach ($blocks as $index => $block) {
             try {
@@ -82,6 +89,17 @@ class TimeBlockSyncService
                 ]);
             }
 
+            $customLabel = null;
+            $customLabelId = $block['customLabelId'] ?? null;
+            if ($customLabelId !== null) {
+                $customLabel = $labels->get((int) $customLabelId);
+                if (! $customLabel) {
+                    throw ValidationException::withMessages([
+                        "blocks.$index.customLabelId" => 'The selected activity label is invalid or no longer available.',
+                    ]);
+                }
+            }
+
             $records[] = [
                 'external_id' => $block['id'],
                 'start_time' => $start,
@@ -89,8 +107,10 @@ class TimeBlockSyncService
                 'duration_seconds' => $durationSeconds,
                 'reason' => (string) ($block['label'] ?? ''),
                 'source' => $block['source'] ?? null,
-                'category' => $block['category'] ?? null,
-                'category_manual' => $this->boolean($block['categoryManual'] ?? false),
+                'category' => $customLabel?->category ?? ($block['category'] ?? null),
+                'custom_label_id' => $customLabel?->id,
+                'custom_label_name' => $customLabel?->name,
+                'category_manual' => $customLabel ? true : $this->boolean($block['categoryManual'] ?? false),
                 'split_migrated' => $this->boolean($block['splitMigrated'] ?? false),
                 'ambiguity_pending' => $this->boolean($block['ambiguityPending'] ?? false),
                 'auto_filled' => $this->boolean($block['auto_filled'] ?? false),
@@ -181,6 +201,8 @@ class TimeBlockSyncService
             && (string) ($block->reason ?? '') === (string) $record['reason']
             && $block->source === $record['source']
             && $block->category === $record['category']
+            && $block->custom_label_id === $record['custom_label_id']
+            && (string) $block->custom_label_name === (string) $record['custom_label_name']
             && (bool) $block->category_manual === (bool) $record['category_manual']
             && (bool) $block->split_migrated === (bool) $record['split_migrated']
             && (bool) $block->ambiguity_pending === (bool) $record['ambiguity_pending']

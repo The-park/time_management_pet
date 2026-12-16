@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ActivityLabel;
 use App\Models\TimeBlock;
 use App\Models\TimeBlockDeletion;
 use App\Models\User;
@@ -233,6 +234,57 @@ test('a later upsert restores an id and clears its tombstone', function () {
 
     $this->assertDatabaseHas('time_blocks', ['external_id' => 'block_1']);
     expect(TimeBlockDeletion::where('external_id', 'block_1')->exists())->toBeFalse();
+});
+
+test('sync assigns an owned activity label and snapshots its category and name', function () {
+    $user = User::factory()->create();
+    $label = ActivityLabel::create([
+        'user_id' => $user->id,
+        'name' => 'Helping at home',
+        'category' => 'neutral',
+        'color' => '#64748b',
+    ]);
+
+    $this->actingAs($user)
+        ->postJson('/time-blocks/sync', syncRequest(0, [syncBlock([
+            'customLabelId' => $label->id,
+            'category' => 'productive',
+        ])]))
+        ->assertOk()
+        ->assertJsonPath('revision', 1);
+
+    $this->assertDatabaseHas('time_blocks', [
+        'user_id' => $user->id,
+        'external_id' => 'block_1',
+        'custom_label_id' => $label->id,
+        'custom_label_name' => 'Helping at home',
+        'category' => 'neutral',
+        'category_manual' => true,
+    ]);
+    $this->actingAs($user)
+        ->getJson('/time-blocks/snapshot')
+        ->assertOk()
+        ->assertJsonPath('blocks.0.customLabelId', $label->id)
+        ->assertJsonPath('blocks.0.customLabelName', 'Helping at home')
+        ->assertJsonPath('blocks.0.category', 'neutral');
+});
+
+test('sync rejects an activity label owned by another user', function () {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $label = ActivityLabel::create([
+        'user_id' => $owner->id,
+        'name' => 'Private label',
+        'category' => 'productive',
+        'color' => '#0f766e',
+    ]);
+
+    $this->actingAs($other)
+        ->postJson('/time-blocks/sync', syncRequest(0, [syncBlock(['customLabelId' => $label->id])]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['blocks.0.customLabelId']);
+
+    $this->assertDatabaseCount('time_blocks', 0);
 });
 
 test('sync cannot modify another users blocks or revision', function () {

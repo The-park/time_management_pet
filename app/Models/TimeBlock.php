@@ -24,6 +24,8 @@ class TimeBlock extends Model
         'reason',
         'source',
         'category',
+        'custom_label_id',
+        'custom_label_name',
         'category_manual',
         'split_migrated',
         'ambiguity_pending',
@@ -44,6 +46,7 @@ class TimeBlock extends Model
             'duration_seconds' => 'integer',
             'auto_filled' => 'boolean',
             'category_manual' => 'boolean',
+            'custom_label_id' => 'integer',
             'split_migrated' => 'boolean',
             'ambiguity_pending' => 'boolean',
             'reason' => 'encrypted',
@@ -53,6 +56,11 @@ class TimeBlock extends Model
     protected static function booted(): void
     {
         static::addGlobalScope(new BelongsToUser());
+    }
+
+    public function activityLabel()
+    {
+        return $this->belongsTo(ActivityLabel::class, 'custom_label_id');
     }
 
     public function user()

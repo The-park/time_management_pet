@@ -112,7 +112,7 @@
                             <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#334155;">
                                 Your time blocks, goals, and rules from <strong>Time Management Pet</strong> are attached as a JSON
                                 file. Open it in any text editor, import it back into the app later, or hand it to a script
-                                of your own — the schema is stable and documented (<code style="background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:13px;">schema_version: 2</code>).
+                                of your own — the schema is stable and documented (<code style="background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:13px;">schema_version: 3</code>).
                             </p>
                         </td>
                     </tr>

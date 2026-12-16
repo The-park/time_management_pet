@@ -238,6 +238,11 @@
                                 <td class="py-3 pr-4 text-slate-300">
                                     <span class="inline-block h-2 w-2 rounded-full {{ $dotClass }} mr-2 align-middle"></span>
                                     {{ $row['reason'] ?: '—' }}
+                                    @if (!empty($row['customLabelName']))
+                                        <span class="ml-2 inline-flex items-center rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[0.65rem] text-cyan-200">
+                                            # {{ $row['customLabelName'] }}
+                                        </span>
+                                    @endif
                                 </td>
                                 <td class="py-3">
                                     <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[0.65rem] uppercase tracking-wider border {{ $chipClass }}">
@@ -360,7 +365,7 @@
                 };
 
                 const buildCsv = () => {
-                    const header = ['Date', 'Start', 'End', 'Duration', 'Reason', 'Category'];
+                    const header = ['Date', 'Start', 'End', 'Duration', 'Reason', 'Activity Label', 'Category'];
                     const lines = [header.join(',')];
                     for (const r of rows) {
                         const cat = r.category === 'wasted' ? 'Wasted'
@@ -371,6 +376,7 @@
                             r.end ?? '',
                             r.durationLabel ?? '',
                             r.reason ?? '',
+                            r.customLabelName ?? '',
                             cat,
                         ].map(csvEscape).join(','));
                     }

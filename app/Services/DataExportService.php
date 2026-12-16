@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ActivityLabel;
 use App\Models\Goal;
 use App\Models\Rule;
 use App\Models\TimeBlock;
@@ -20,7 +21,7 @@ use Carbon\CarbonImmutable;
  */
 class DataExportService
 {
-    public const SCHEMA_VERSION = 2;
+    public const SCHEMA_VERSION = 3;
 
     /**
      * Build the export payload as a PHP array. JSON-encoding is left
@@ -58,6 +59,11 @@ class DataExportService
             ->ordered()
             ->get();
 
+        $activityLabels = ActivityLabel::withoutGlobalScopes()
+            ->where('user_id', $user->id)
+            ->orderBy('name')
+            ->get();
+
         $blocksOut = $blocks->map(function (TimeBlock $b) {
             return [
                 'id'              => $b->id,
@@ -68,6 +74,8 @@ class DataExportService
                 'end_time'        => optional($b->end_time)->toIso8601String(),
                 'duration_seconds'=> (int) $b->duration_seconds,
                 'category'        => $b->category,
+                'custom_label_id' => $b->custom_label_id,
+                'custom_label_name' => $b->custom_label_name,
                 'category_manual' => (bool) $b->category_manual,
                 'auto_filled'     => (bool) $b->auto_filled,
                 'created_at'      => optional($b->created_at)->toIso8601String(),
@@ -105,6 +113,18 @@ class DataExportService
             ];
         })->all();
 
+        $labelsOut = $activityLabels->map(function (ActivityLabel $label) {
+            return [
+                'id' => $label->id,
+                'name' => $label->name,
+                'category' => $label->category,
+                'color' => $label->color,
+                'is_archived' => (bool) $label->is_archived,
+                'created_at' => optional($label->created_at)->toIso8601String(),
+                'updated_at' => optional($label->updated_at)->toIso8601String(),
+            ];
+        })->all();
+
         return [
             'meta' => [
                 'schema_version' => self::SCHEMA_VERSION,
@@ -115,6 +135,7 @@ class DataExportService
                 'blocks_count'   => count($blocksOut),
                 'goals_count'    => count($goalsOut),
                 'rules_count'    => count($rulesOut),
+                'activity_labels_count' => count($labelsOut),
                 'is_complete'    => $rangeStart->lessThanOrEqualTo($signup),
             ],
             'user' => [
@@ -130,6 +151,7 @@ class DataExportService
             'time_blocks' => $blocksOut,
             'goals'       => $goalsOut,
             'rules'       => $rulesOut,
+            'activity_labels' => $labelsOut,
         ];
     }
 

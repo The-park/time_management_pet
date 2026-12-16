@@ -10,6 +10,7 @@
         $wakeTime = $user?->wake_up_time ? substr($user->wake_up_time, 0, 5) : '07:00';
         $wakeTimeDisplay = \Carbon\Carbon::createFromFormat('H:i', $wakeTime)->format('g:i A');
         $timezone = $user?->timezone ?? 'UTC';
+        $activityLabels = \App\Models\ActivityLabel::query()->orderBy('is_archived')->orderBy('name')->get(['id', 'name', 'category', 'color', 'is_archived']);
         [$endH, $endM] = array_map('intval', explode(':', $endTime));
         [$wakeH, $wakeM] = array_map('intval', explode(':', $wakeTime));
         $endMinsRef = $endH * 60 + $endM;
@@ -1377,6 +1378,21 @@
                     <p id="block_end_error" class="mt-1 text-xs text-rose-400 hidden" aria-live="polite"></p>
                 </div>
                 <div class="md:col-span-1">
+                    <label for="activity_label_select" class="block text-xs uppercase tracking-[0.2em] text-slate-400 mb-1">Activity label</label>
+                    <select id="activity_label_select"
+                        class="w-full rounded-lg bg-slate-900/70 border border-slate-700 px-3 py-2 text-slate-100">
+                        <option value="">No activity label</option>
+                        @foreach ($activityLabels as $activityLabel)
+                            <option value="{{ $activityLabel->id }}" @disabled($activityLabel->is_archived)>
+                                {{ $activityLabel->name }} ({{ $activityLabel->category }}{{ $activityLabel->is_archived ? ', archived' : '' }})
+                            </option>
+                        @endforeach
+                    </select>
+                    <p class="mt-1 text-[0.65rem] text-slate-500">
+                        Labels classify and group your activities. <a href="{{ route('labels.index') }}" class="text-[var(--chrono-blue)] hover:underline">Manage labels</a>
+                    </p>
+                </div>
+                <div class="md:col-span-1">
                     <label class="block text-xs uppercase tracking-[0.2em] text-slate-400 mb-1" for="block_reason_input">Reason / Activity</label>
                     <textarea id="block_reason_input" rows="3" maxlength="500"
                         placeholder="What did you do? Add as much detail as you'd like — auto-grows as you type."
@@ -1742,6 +1758,13 @@
                 signupTimestamp: @json($signupTimestamp),
                 signupDateLabel: @json($signupDateLabel),
                 activeGoals: @json($activeGoalsForJs),
+                activityLabels: @json($activityLabels->map(fn ($label) => [
+                    'id' => $label->id,
+                    'name' => $label->name,
+                    'category' => $label->category,
+                    'color' => $label->color,
+                    'archived' => $label->is_archived,
+                ])->values()),
                 // Used by Last-7-Days tiles to link past days to their
                 // read-only detail report. {date} is replaced client-side.
                 dayDetailUrl: @json(route('history.day', ['date' => '__DATE__'])),
@@ -2725,6 +2748,12 @@
                     let dirty = false;
                     const today = localDateString();
                     for (const block of blocks) {
+                        // Activity labels are an explicit user choice. Never
+                        // reclassify them during legacy migration.
+                        if (block.customLabelId) {
+                            block.categoryManual = true;
+                            continue;
+                        }
                         if (!block.date) {
                             block.date = today;
                             dirty = true;
@@ -2907,6 +2936,14 @@
                     return `<span class="ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-[0.65rem] uppercase tracking-wider bg-[color-mix(in_oklab,var(--chrono-blue)_15%,transparent)] text-[var(--chrono-blue)] border border-[var(--chrono-blue)]/30" title="${escapeHtml(titleAttr)}">→ ${escapeHtml(primary.title)}${extra}</span>`;
                 };
 
+                const activityLabelChipFor = (block) => {
+                    if (!block.customLabelId || !block.customLabelName) return '';
+                    const config = (window.ChronoDashboardConfig?.activityLabels || [])
+                        .find((label) => Number(label.id) === Number(block.customLabelId));
+                    const color = config?.color || '#0f766e';
+                    return `<span class="ml-2 inline-flex items-center rounded-full border px-2 py-0.5 text-[0.65rem] font-medium" style="border-color:${escapeHtml(color)}55;color:${escapeHtml(color)}" title="Activity label: ${escapeHtml(block.customLabelName)}"># ${escapeHtml(block.customLabelName)}</span>`;
+                };
+
                 // ── Copy-to-clipboard for today's blocks ──────────────────
                 // The Copy button (block_copy_button) lives next to Log block.
                 // Visibility is driven by the render below: shown only when
@@ -2917,7 +2954,7 @@
                 const copyBtn = document.getElementById('block_copy_button');
                 const copyLabelEl = copyBtn?.querySelector('[data-copy-label]');
                 const buildCopyPayload = (blocks) => {
-                    const header = ['Date', 'Start', 'End', 'Duration', 'Reason', 'Category'];
+                    const header = ['Date', 'Start', 'End', 'Duration', 'Reason', 'Activity Label', 'Category'];
                     const escape = (v) => {
                         const s = String(v ?? '');
                         // Replace tabs / newlines so the row stays on one
@@ -2935,6 +2972,7 @@
                             b.status === 'paused' ? 'paused' : formatTime12(b.end),
                             msToDurationLabel(b.durationMs),
                             b.label || '',
+                            b.customLabelName || '',
                             cat,
                         ].map(escape).join('\t');
                     });
@@ -3072,9 +3110,10 @@
                             neutral:    { cls: 'bg-slate-500/15 text-slate-300 border-slate-500/40 hover:bg-slate-500/25', label: 'Neutral' },
                         };
                         const chip = chipStyles[cat];
-                        const categoryChip = `<button type="button" data-block-category` +
-                            ` class="inline-flex items-center rounded-full border px-2 py-0.5 text-[0.6rem] uppercase tracking-[0.15em] transition-colors ${chip.cls}"` +
-                            ` title="Click to cycle: productive → wasted → neutral">${chip.label}</button>`;
+                        const categoryChip = block.customLabelId
+                            ? `<span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[0.6rem] uppercase tracking-[0.15em] ${chip.cls}" title="Classification comes from the activity label">${chip.label}</span>`
+                            : `<button type="button" data-block-category class="inline-flex items-center rounded-full border px-2 py-0.5 text-[0.6rem] uppercase tracking-[0.15em] transition-colors ${chip.cls}" title="Click to cycle: productive → wasted → neutral">${chip.label}</button>`;
+                        const activityLabelChip = activityLabelChipFor(block);
                         const goalChip = goalChipFor(block);
 
                         const editButton = block.status === 'completed'
@@ -3101,7 +3140,7 @@
                             <td class="px-4 py-3 text-slate-100">
                                 <p class="break-words whitespace-pre-wrap leading-relaxed">${escapeHtml(labelText)}${statusBadge}</p>
                                 <div class="mt-2 flex flex-wrap items-center gap-1.5">
-                                    ${categoryChip}${goalChip}
+                                    ${activityLabelChip}${categoryChip}${goalChip}
                                 </div>
                             </td>
                             <td class="px-4 py-3">
@@ -3166,6 +3205,14 @@
                 const startHidden = document.getElementById('block_start_value');
                 const endHidden = document.getElementById('block_end_value');
                 const reasonInput = document.getElementById('block_reason_input');
+                const activityLabelSelect = document.getElementById('activity_label_select');
+                const getActivityLabelSelection = () => {
+                    const id = activityLabelSelect?.value ? Number(activityLabelSelect.value) : null;
+                    if (!id) return { id: null, name: null, category: null, color: null };
+                    const config = (window.ChronoDashboardConfig?.activityLabels || [])
+                        .find((label) => Number(label.id) === id);
+                    return config || { id, name: activityLabelSelect.selectedOptions[0]?.textContent || '', category: null, color: null };
+                };
                 const saveBtn = document.getElementById('block_save_button');
                 const cancelBtn = document.getElementById('block_cancel_button');
                 const blockFormError = document.getElementById('block_form_error');
@@ -3319,6 +3366,7 @@
                         setTimeFieldFromHHMM(startDisplay, block.start);
                         setTimeFieldFromHHMM(endDisplay, block.end);
                         if (reasonInput) reasonInput.value = block.label || '';
+                        if (activityLabelSelect) activityLabelSelect.value = block.customLabelId ? String(block.customLabelId) : '';
                         if (saveBtn) saveBtn.textContent = 'Update block';
                         if (cancelBtn) cancelBtn.classList.remove('hidden');
                         if (editBanner) {
@@ -3336,6 +3384,7 @@
                         setTimeFieldFromHHMM(startDisplay, d.start);
                         setTimeFieldFromHHMM(endDisplay, d.end);
                         if (reasonInput) reasonInput.value = '';
+                        if (activityLabelSelect) activityLabelSelect.value = '';
                         if (saveBtn) saveBtn.textContent = 'Log block';
                         if (cancelBtn) cancelBtn.classList.add('hidden');
                         if (editBanner) editBanner.classList.add('hidden');
@@ -3412,14 +3461,25 @@
                         return;
                     }
 
+                    const activityLabel = getActivityLabelSelection();
+                    const labelUpdates = {
+                        customLabelId: activityLabel.id,
+                        customLabelName: activityLabel.name,
+                    };
+                    if (activityLabel.id) {
+                        labelUpdates.category = activityLabel.category;
+                        labelUpdates.categoryManual = true;
+                    }
+
                     if (editingBlock) {
-                        const updates = { start, end, durationMs, label };
+                        const updates = { ...labelUpdates, start, end, durationMs, label };
                         if (!editingBlock.categoryManual) {
                             updates.category = categorizeLabel(label);
                         }
                         update(editingBlock.id, updates);
                     } else {
                         addWithSplit({
+                            ...labelUpdates,
                             source: 'manual',
                             start,
                             end,
@@ -3893,7 +3953,7 @@
                 });
 
                 const buildBlocksCsv = (blocks) => {
-                    const header = ['Date', 'Start', 'End', 'Duration', 'Reason', 'Category'];
+                    const header = ['Date', 'Start', 'End', 'Duration', 'Reason', 'Activity Label', 'Category'];
                     const lines = [header.join(',')];
                     for (const b of blocks) {
                         const date = b.date || localDateString();
@@ -3907,7 +3967,7 @@
                         const category = b.category === 'wasted'
                             ? 'Wasted'
                             : (b.category === 'neutral' ? 'Neutral' : 'Productive');
-                        lines.push([date, start, end, dur, reason, category].map(csvEscape).join(','));
+                        lines.push([date, start, end, dur, reason, b.customLabelName || '', category].map(csvEscape).join(','));
                     }
                     return lines.join('\n');
                 };

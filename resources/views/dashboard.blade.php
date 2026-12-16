@@ -1748,6 +1748,16 @@
                 ])
                 ->values();
         }
+
+        $activityLabelsForJs = $activityLabels
+            ->map(fn ($label) => [
+                'id' => $label->id,
+                'name' => $label->name,
+                'category' => $label->category,
+                'color' => $label->color,
+                'archived' => $label->is_archived,
+            ])
+            ->values();
     @endphp
     @push('scripts')
         <script>

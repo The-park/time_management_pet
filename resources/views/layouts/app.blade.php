@@ -260,7 +260,7 @@
         @endguest
     </head>
     @php($isLanding = auth()->guest() && request()->routeIs('dashboard'))
-    <body class="{{ $isLanding ? 'landing-shell' : 'scanlines bg-[var(--chrono-bg)] text-slate-100' }}">
+    <body class="{{ $isLanding ? 'landing-shell' : 'app-shell' }}">
         <div class="min-h-screen relative">
             @if ($isLanding)
                 <header class="landing-nav">
@@ -274,18 +274,18 @@
                             <a href="#how-it-works">How it works</a>
                             <a href="{{ route('contact.show') }}">Contact</a>
                             <a href="{{ route('login') }}">Sign in</a>
-                            <a href="{{ route('register') }}" class="landing-nav-cta">Get started <span aria-hidden="true">→</span></a>
+                            <a href="{{ route('register') }}" class="landing-nav-cta">Register <span aria-hidden="true">→</span></a>
                         </nav>
                     </div>
                 </header>
             @else
-            <header class="sticky top-0 z-40 border-b border-slate-800/70 bg-[var(--chrono-bg)]/88 backdrop-blur-xl shadow-[0_10px_30px_-24px_rgba(0,224,255,0.55)]">
-                <div class="mx-auto max-w-6xl px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            <header class="sticky top-0 z-40 app-header backdrop-blur-xl">
+                <div class="app-nav-inner flex flex-wrap items-center justify-between">
                     <div class="flex items-center gap-3">
-                        <div class="h-3 w-3 rounded-full bg-[var(--chrono-blue)] shadow-[0_0_12px_var(--chrono-blue)]"></div>
-                        <a href="{{ route('dashboard') }}" class="font-display text-lg tracking-[0.2em] hover:text-[var(--chrono-blue)] transition-colors">Time Management Pet</a>
+                        <div class="app-brand-icon" aria-hidden="true">T</div>
+                        <a href="{{ route('dashboard') }}" class="app-brand">Time Management Pet</a>
                     </div>
-                    <nav class="text-sm uppercase tracking-[0.2em] flex flex-wrap items-center justify-end gap-x-6 gap-y-2">
+                    <nav class="app-nav-links flex flex-wrap items-center justify-end">
                         <a href="{{ route('dashboard') }}" class="hover:text-[var(--chrono-blue)]">Dashboard</a>
                         @auth
                             <a href="{{ route('goals.index') }}" class="hover:text-[var(--chrono-blue)]">Goals</a>
@@ -301,16 +301,14 @@
                             <a href="{{ route('contact.show') }}" class="hover:text-[var(--chrono-blue)]">Contact</a>
                             <a href="{{ route('login') }}" class="hover:text-[var(--chrono-blue)]">Sign in</a>
                             <a href="{{ route('register') }}"
-                                class="rounded-lg bg-[var(--chrono-blue)] text-slate-950 font-semibold px-3 py-1.5 normal-case tracking-normal hover:opacity-90">
-                                Create account
-                            </a>
+                                class="app-nav-cta">Create account</a>
                         @endauth
                     </nav>
                 </div>
             </header>
             @endif
 
-            <main class="{{ $isLanding ? 'landing-main' : 'mx-auto max-w-6xl px-6 py-10' }}">
+            <main class="{{ $isLanding ? 'landing-main' : 'app-main' }}">
                 @auth
                     @if (! auth()->user()->hasVerifiedEmail())
                         <div class="mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -346,7 +344,7 @@
                 @yield('content')
             </main>
 
-            <footer class="{{ $isLanding ? 'landing-footer' : 'mt-12 border-t border-slate-800/60' }}">
+            <footer class="{{ $isLanding ? 'landing-footer' : 'app-footer' }}">
                 <div class="mx-auto max-w-6xl px-6 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-500">
                     <div class="flex items-center gap-2">
                         <span class="font-display tracking-[0.2em] text-slate-300">Time Management Pet</span>

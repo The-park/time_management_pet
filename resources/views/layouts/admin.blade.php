@@ -6,7 +6,7 @@
         <title>@hasSection('page_title')@yield('page_title') · @endif{{ config('app.name', 'Time Management Pet') }} · Admin</title>
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+    <body class="app-shell admin-shell">
         @php
             $admin = auth('admin')->user();
             $navItems = [
@@ -35,7 +35,7 @@
 
         <div class="flex min-h-screen">
             {{-- ─── Sidebar ───────────────────────────────────────────────── --}}
-            <aside class="hidden md:flex md:w-60 md:flex-col border-r border-slate-800/60 bg-slate-950/80 backdrop-blur-sm">
+            <aside class="admin-sidebar hidden md:flex md:flex-col">
                 <div class="px-5 py-5">
                     <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5 group">
                         <div class="h-2 w-2 rounded-full bg-rose-400 shadow-[0_0_10px_#fb7185] group-hover:scale-110 transition-transform"></div>
@@ -78,7 +78,7 @@
             {{-- ─── Main column ──────────────────────────────────────────── --}}
             <div class="flex-1 min-w-0 flex flex-col">
                 {{-- Mobile top bar --}}
-                <header class="md:hidden border-b border-slate-800/60 bg-slate-950/90 backdrop-blur-sm">
+                <header class="admin-mobile-header md:hidden">
                     <div class="px-4 py-3 flex items-center justify-between">
                         <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2">
                             <div class="h-2 w-2 rounded-full bg-rose-400 shadow-[0_0_8px_#fb7185]"></div>
@@ -105,7 +105,7 @@
                 </header>
 
                 {{-- Page area --}}
-                <main class="flex-1 px-6 md:px-10 py-6 md:py-10">
+                <main class="admin-main flex-1">
                     <div class="max-w-7xl mx-auto">
                         @if (session('toast'))
                             <div class="mb-6 chrono-fade-in rounded-xl border border-rose-500/30 bg-rose-500/5 px-4 py-3 text-sm text-rose-100 flex items-start gap-3">
@@ -117,7 +117,7 @@
                     </div>
                 </main>
 
-                <footer class="border-t border-slate-800/60 px-6 md:px-10 py-4 text-xs text-slate-500">
+                <footer class="admin-footer">
                     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
                         <span>Admin Console · Time Management Pet</span>
                         <span>{{ now()->format('M j, Y · g:i A') }}</span>

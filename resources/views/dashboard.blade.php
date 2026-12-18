@@ -163,7 +163,7 @@
                 ->where('user_id', $user->id)
                 ->where('duration_seconds', '>', 0)
                 ->whereBetween('start_time', [$yearStart, $yearEnd])
-                ->get(['start_time', 'duration_seconds', 'category']);
+                ->get(['start_time', 'duration_seconds', 'category', 'custom_label_id']);
 
             foreach ($rangesPhp as $key => $range) {
                 $startDt = $range['start'];
@@ -185,6 +185,15 @@
                 $sleepElapsedMs = $scheduledSleepMsInRange($effectiveStart, $nowDt);
                 $awakeElapsedMs = max(0, $passedMs - $sleepElapsedMs);
                 $unloggedAwakeMs = max(0, $awakeElapsedMs - $productiveMs - $wastedMs - $neutralMs);
+                // Focus area is independent of the general-life classification.
+                $studyMs = $studyTrackingEnabled
+                    ? (int) ($blocksInRange->whereIn('custom_label_id', $studyLabelIds)
+                        ->sum('duration_seconds') * 1000)
+                    : 0;
+                $nonStudyMs = max(0, $awakeElapsedMs - $studyMs);
+                $studyEfficiencyPct = $studyTrackingEnabled && $awakeElapsedMs > 0
+                    ? min(100, (int) round(($studyMs / $awakeElapsedMs) * 100))
+                    : null;
                 // Efficiency = productive ÷ (productive + wasted + unlogged).
                 // Wasted AND unlogged time both count against the user, so the
                 // only path to 100% is logging productive blocks across the
@@ -242,6 +251,10 @@
                     'awake_ms' => (int) $awakeElapsedMs,
                     'unlogged_ms' => (int) $unloggedAwakeMs,
                     'efficiency_pct' => $efficiencyPct,
+                    'study_ms' => $studyMs,
+                    'nonstudy_ms' => $nonStudyMs,
+                    'study_efficiency_pct' => $studyEfficiencyPct,
+                    'study_tracking' => $studyTrackingEnabled,
                     'progress_pct' => round($progressPct, 2),
                     'bar_productive_pct' => $prodPct,
                     'bar_wasted_pct' => $wastedBarPct,
@@ -581,6 +594,10 @@
                 </div>
             </div>
 
+            @auth
+                @include('partials.study-efficiency', ['key' => 'day', 'stats' => null])
+            @endauth
+
             <div class="mt-5 flex flex-wrap items-center gap-3 text-xs">
                 <label class="font-display uppercase tracking-[0.3em] text-slate-500" for="dashboard_end_time_display">
                     Edit end time
@@ -846,6 +863,10 @@
                 </p>
             </div>
 
+            @auth
+                @include('partials.study-efficiency', ['key' => 'week', 'stats' => null])
+            @endauth
+
             {{-- Awake-window segmented bar --}}
             <div class="mt-4">
                 <div class="flex items-center justify-between text-[0.65rem] uppercase tracking-wider text-slate-500 mb-1.5">
@@ -1058,6 +1079,10 @@
                 </p>
             </div>
 
+            @auth
+                @include('partials.study-efficiency', ['key' => 'month', 'stats' => $monthStats])
+            @endauth
+
             {{-- Awake-window segmented bar --}}
             <div class="mt-4">
                 <div class="flex items-center justify-between text-[0.65rem] uppercase tracking-wider text-slate-500 mb-1.5">
@@ -1178,6 +1203,10 @@
                     — both reduce efficiency.
                 </p>
             </div>
+
+            @auth
+                @include('partials.study-efficiency', ['key' => 'year', 'stats' => $yearStats])
+            @endauth
 
             {{-- Awake-window segmented bar --}}
             <div class="mt-4">
@@ -6973,6 +7002,7 @@
                 const unloggedTodayEl = document.querySelector('[data-unlogged-today]');
                 const unloggedContextEl = document.querySelector('[data-unlogged-context]');
                 const topBlocksEl = document.querySelector('[data-top-blocks]');
+                const dayStudySection = document.querySelector('[data-study-section="day"]');
                 const last7DaysEl = document.querySelector('[data-last-7-days]');
                 const improvementTrendSection = document.querySelector('[data-improvement-trends]');
                 const periodSections = {
@@ -7034,6 +7064,37 @@
                     if (weeks >= 1) parts.push(`${weeks} ${weeks === 1 ? 'week' : 'weeks'}`);
                     parts.push(`${days} ${days === 1 ? 'day' : 'days'}`);
                     return parts.join(' · ');
+                };
+
+                const STUDY_LABEL_IDS = new Set((cfg.studyLabelIds || []).map((id) => Number(id)));
+                const studyMsFor = (blocks) => {
+                    if (STUDY_LABEL_IDS.size === 0) return 0;
+                    return blocks
+                        .filter((block) => block.status === 'completed' && STUDY_LABEL_IDS.has(Number(block.customLabelId)))
+                        .reduce((total, block) => total + Math.max(0, block.durationMs || 0), 0);
+                };
+                const updateStudyEfficiency = (studySection, completedBlocks, awakeMs) => {
+                    if (!studySection) return;
+                    const tracking = STUDY_LABEL_IDS.size > 0;
+                    const studyMs = studyMsFor(completedBlocks);
+                    const nonStudyMs = Math.max(0, awakeMs - studyMs);
+                    const ratioEl = studySection.querySelector('[data-study-ratio]');
+                    const studyHoursEl = studySection.querySelector('[data-study-hours]');
+                    const nonStudyHoursEl = studySection.querySelector('[data-study-nonstudy]');
+                    const noteEl = studySection.querySelector('[data-study-note]');
+
+                    if (ratioEl) {
+                        ratioEl.textContent = tracking && awakeMs > 0
+                            ? `${Math.min(100, Math.round((studyMs / awakeMs) * 100))}%`
+                            : '—';
+                    }
+                    if (studyHoursEl) studyHoursEl.textContent = tracking ? formatHours(studyMs) : '—';
+                    if (nonStudyHoursEl) nonStudyHoursEl.textContent = tracking ? formatHours(nonStudyMs) : '—';
+                    if (noteEl) {
+                        noteEl.textContent = tracking
+                            ? 'Study hours ÷ awake time. Labels marked Study count independently of life classification.'
+                            : 'Add a label marked Study to enable study tracking.';
+                    }
                 };
 
                 const updatePeriod = (section, periodName, startDate, endDate, now, blocks) => {
@@ -7137,6 +7198,7 @@
                     if (barWasted) barWasted.style.width = `${wastedBarPct}%`;
                     if (barNeutral) barNeutral.style.width = `${neutralBarPct}%`;
                     if (barUnlogged) barUnlogged.style.width = `${unloggedBarPct}%`;
+                    updateStudyEfficiency(section.querySelector('[data-study-section]'), completedInRange, awakeElapsedMs);
                     if (noteEl) {
                         // Legacy text note kept hidden — replaced by the
                         // visible callout below. Empty so screen readers
@@ -7577,6 +7639,7 @@
                     if (dayUnloggedTime) dayUnloggedTime.textContent = formatDuration(unloggedMins * 60000);
                     if (dayNonProdTime) dayNonProdTime.textContent = formatDuration(nonProductiveMs);
                     if (dayWastedPlusNeutralTime) dayWastedPlusNeutralTime.textContent = formatDuration(wastedPlusNeutralMs);
+                    updateStudyEfficiency(dayStudySection, completedToday, elapsedMs);
 
                     renderTopBlocks(todayBlocks);
 

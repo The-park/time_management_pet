@@ -80,6 +80,7 @@
                                             <span class="inline-block h-3 w-3 shrink-0 rounded-full" style="background-color: {{ $label->color }}"></span>
                                             <div>
                                                 <div class="font-medium text-slate-100">{{ $label->name }}</div>
+                                                <div class="text-[0.65rem] text-slate-500">{{ ucfirst($label->focus_area ?? 'life') }}</div>
                                                 @if ($label->is_archived)<div class="text-[0.65rem] uppercase tracking-wider text-slate-500">Archived</div>@endif
                                             </div>
                                         </div>

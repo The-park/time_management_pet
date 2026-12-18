@@ -21,7 +21,7 @@ use Carbon\CarbonImmutable;
  */
 class DataExportService
 {
-    public const SCHEMA_VERSION = 3;
+    public const SCHEMA_VERSION = 4;
 
     /**
      * Build the export payload as a PHP array. JSON-encoding is left
@@ -118,6 +118,7 @@ class DataExportService
                 'id' => $label->id,
                 'name' => $label->name,
                 'category' => $label->category,
+                'focus_area' => $label->focus_area ?? 'life',
                 'color' => $label->color,
                 'is_archived' => (bool) $label->is_archived,
                 'created_at' => optional($label->created_at)->toIso8601String(),

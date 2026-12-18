@@ -13,6 +13,7 @@ class ActivityLabel extends Model
         'user_id',
         'name',
         'category',
+        'focus_area',
         'color',
         'is_archived',
     ];

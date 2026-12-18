@@ -284,10 +284,10 @@
                     }
                     return daysInMonth(year, month);
                 };
-                const buildMonthCsv = (year, month) => {
+                const buildMonthCsv = (year, month, suppliedBlocks = null) => {
                     const header = ['Date', 'Start', 'End', 'Duration', 'Reason', 'Activity Label', 'Category'];
                     const lines = [header.join(',')];
-                    const blocks = loadBlocks()
+                    const blocks = (suppliedBlocks ?? loadBlocks())
                         .filter((b) => b && b.status === 'completed' && b.date && b.date.startsWith(`${year}-${pad(month)}-`))
                         .slice()
                         .sort((a, b) => {
@@ -335,6 +335,28 @@
                         emptyDayRows,
                         days: endDay,
                     };
+                };
+
+                const buildYearCsv = (year) => {
+                    const blocks = loadBlocks();
+                    const lines = [];
+                    let blockRows = 0;
+                    let emptyDayRows = 0;
+                    let days = 0;
+
+                    for (let month = 1; month <= 12; month++) {
+                        const payload = buildMonthCsv(year, month, blocks);
+                        if (payload.days <= 0) break;
+
+                        const monthLines = payload.csv.split('\n');
+                        if (lines.length === 0) lines.push(monthLines[0]);
+                        lines.push(...monthLines.slice(1));
+                        blockRows += payload.blockRows;
+                        emptyDayRows += payload.emptyDayRows;
+                        days += payload.days;
+                    }
+
+                    return { csv: lines.join('\n'), blockRows, emptyDayRows, days };
                 };
 
                 const aggregateYearOverview = (blocks, year) => {
@@ -569,13 +591,32 @@
                     const blocks = loadBlocks();
                     const yearAgg = aggregateYearBlocks(blocks, state.year);
                     const yearOverview = aggregateYearOverview(blocks, state.year);
+                    const yearCopyDays = Array.from({ length: 12 }, (_, index) =>
+                        monthCopyEndDay(state.year, index + 1)
+                    ).reduce((total, days) => total + days, 0);
 
                     const yearHeader = buildYearHeader(state.year, yearOverview);
+                    const yearActions = `
+                        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800/60 bg-slate-900/30 px-4 py-3">
+                            <div>
+                                <div class="text-xs uppercase tracking-[0.2em] text-slate-400">Year export</div>
+                                <div class="mt-1 text-sm text-slate-300">
+                                    Copies ${yearCopyDays} ${yearCopyDays === 1 ? 'day' : 'days'} as one CSV with the same seven columns as month and day exports. Future days are excluded.
+                                </div>
+                            </div>
+                            <button type="button" data-copy-year-csv
+                                aria-label="Copy ${state.year} data as CSV"
+                                class="inline-flex items-center gap-2 rounded-md border border-[var(--chrono-blue)]/50 px-3 py-2 text-xs uppercase tracking-[0.2em] text-[var(--chrono-blue)] hover:bg-[var(--chrono-blue)]/10 disabled:cursor-not-allowed disabled:opacity-50"
+                                ${yearCopyDays > 0 ? '' : 'disabled'}>
+                                Copy year
+                            </button>
+                        </div>
+                    `;
 
                     const cards = [];
                     for (let m = 1; m <= 12; m++) cards.push(buildMonthCard(state.year, m, yearAgg[m]));
 
-                    contentEl.innerHTML = yearHeader +
+                    contentEl.innerHTML = yearHeader + yearActions +
                         `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">${cards.join('')}</div>`;
                 };
 
@@ -1080,6 +1121,35 @@
                 // ──────────────────────── Event wiring ────────────────────────
 
                 contentEl.addEventListener('click', (e) => {
+                    const copyYearBtn = e.target.closest('[data-copy-year-csv]');
+                    if (copyYearBtn) {
+                        e.preventDefault();
+                        if (copyYearBtn.disabled) return;
+                        if (state.view !== 'overview') return;
+
+                        const year = state.year;
+                        const payload = buildYearCsv(year);
+                        if (payload.days <= 0) {
+                            window.showToast?.('No days to copy for this year yet.', { tone: 'warn' });
+                            return;
+                        }
+                        copyYearBtn.disabled = true;
+                        copyTextToClipboard(payload.csv).then((ok) => {
+                            if (ok) {
+                                const totalRows = payload.blockRows + payload.emptyDayRows;
+                                window.showToast?.(
+                                    `Copied ${totalRows} ${totalRows === 1 ? 'row' : 'rows'} from ${year} as one CSV.`,
+                                    { tone: 'success' }
+                                );
+                            } else {
+                                window.showToast?.('Copy failed - your browser blocked clipboard access.', { tone: 'error' });
+                            }
+                        }).finally(() => {
+                            copyYearBtn.disabled = false;
+                        });
+                        return;
+                    }
+
                     const copyMonthBtn = e.target.closest('[data-copy-month-csv]');
                     if (copyMonthBtn) {
                         e.preventDefault();

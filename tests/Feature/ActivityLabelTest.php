@@ -227,9 +227,10 @@ class ActivityLabelTest extends TestCase
 
         $payload = app(DataExportService::class)->build($user);
 
-        $this->assertSame(3, $payload['meta']['schema_version']);
+        $this->assertSame(4, $payload['meta']['schema_version']);
         $this->assertSame(1, $payload['meta']['activity_labels_count']);
         $this->assertSame('Study', $payload['activity_labels'][0]['name']);
+        $this->assertSame('life', $payload['activity_labels'][0]['focus_area']);
         $this->assertSame($label->id, $payload['time_blocks'][0]['custom_label_id']);
         $this->assertSame('Study', $payload['time_blocks'][0]['custom_label_name']);
     }

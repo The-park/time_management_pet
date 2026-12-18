@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const css = readFileSync(new URL('../../resources/css/app.css', import.meta.url), 'utf8');
 const tiers = readFileSync(new URL('../../app/Services/GoalProbabilityService.php', import.meta.url), 'utf8');
 const floating = readFileSync(new URL('../../resources/views/partials/flying-quote.blade.php', import.meta.url), 'utf8');
+const contact = readFileSync(new URL('../../resources/views/contact.blade.php', import.meta.url), 'utf8');
 
 function rgb(hex) {
     return [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255);
@@ -63,4 +64,18 @@ test('inline goal tiers and floating timer use the accessible light palette', ()
     assert.match(floating, /color:\s*var\(--app-ink\)/);
     assert.match(floating, /color:\s*#854d0e/);
     assert.doesNotMatch(floating, /background:\s*rgba\(8, 13, 26|background:\s*rgba\(15, 23, 42/);
+});
+
+test('contact form uses a fictional phone example and keeps category chips readable', () => {
+    assert.ok(contact.includes('placeholder="12345 8765"'));
+    assert.ok(!contact.includes('+91 98765 43210'));
+    assert.ok(!contact.includes('opacity-50'));
+    assert.ok(contact.includes('peer-checked:ring-[var(--app-line)]'));
+});
+
+test('navigation CTA selectors override inherited muted text', () => {
+    assert.match(css, /\.app-shell \.app-nav-cta\s*\{[^}]*color:\s*#ffffff/);
+    assert.match(css, /\.app-shell \.app-nav-cta:hover\s*\{[^}]*color:\s*#ffffff/);
+    assert.match(css, /\.landing-shell \.landing-button-primary\s*\{[^}]*color:\s*#ffffff/);
+    assert.match(css, /\.landing-shell \.landing-button-primary:hover\s*\{[^}]*color:\s*#ffffff/);
 });

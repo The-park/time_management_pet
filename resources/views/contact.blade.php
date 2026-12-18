@@ -39,7 +39,7 @@
                                 {{ $checked ? 'checked' : '' }}>
                             <span class="inline-flex items-center rounded-full border px-3 py-1.5 text-xs uppercase tracking-[0.2em] transition-colors
                                 {{ $opt['cls'] }}
-                                opacity-50 hover:opacity-100 peer-checked:opacity-100 peer-checked:ring-1 peer-checked:ring-white/20">
+                                peer-checked:ring-1 peer-checked:ring-[var(--app-line)]">
                                 {{ $opt['label'] }}
                             </span>
                         </label>
@@ -71,7 +71,7 @@
                     Phone <span class="text-slate-600 normal-case tracking-normal">(optional)</span>
                 </label>
                 <input id="phone" name="phone" type="tel" maxlength="40"
-                    placeholder="+91 98765 43210"
+                    placeholder="12345 8765"
                     value="{{ old('phone') }}"
                     class="w-full rounded-md bg-slate-900 border border-slate-700 px-3 py-2 text-slate-100">
                 @error('phone')<p class="mt-1 text-xs text-rose-400">{{ $message }}</p>@enderror

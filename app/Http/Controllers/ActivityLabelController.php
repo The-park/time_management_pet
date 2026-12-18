@@ -119,8 +119,19 @@ class ActivityLabelController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
             'category' => ['required', Rule::in(['productive', 'wasted', 'neutral'])],
+            'focus_area' => ['sometimes', 'required', Rule::in(['study', 'life', 'recovery', 'other'])],
             'color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
         ]);
+
+        // Older clients did not send focus_area. New labels default to life;
+        // updates retain the existing value instead of silently resetting it.
+        if (! array_key_exists('focus_area', $data)) {
+            $existingLabel = $request->route('activityLabel');
+            $data['focus_area'] = $existingLabel instanceof ActivityLabel
+                ? ($existingLabel->focus_area ?? 'life')
+                : 'life';
+        }
+
         $data['name'] = trim($data['name']);
         if ($data['name'] === '') {
             throw ValidationException::withMessages(['name' => 'Label name cannot be blank.']);

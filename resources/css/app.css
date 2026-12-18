@@ -259,8 +259,8 @@ body.landing-shell {
 }
 .landing-nav-links { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 20px; color: var(--landing-muted); font-size: 0.82rem; }
 .landing-nav-links > a:not(.landing-nav-cta):hover { color: var(--landing-accent); }
-.landing-nav-cta { padding: 9px 13px; border: 1px solid var(--landing-accent); border-radius: 8px; background: var(--landing-surface); color: var(--landing-accent); font-weight: 700; }
-.landing-nav-cta:hover { background: var(--landing-soft); color: var(--landing-accent-dark); }
+.landing-shell .landing-nav-cta { padding: 9px 13px; border: 1px solid var(--landing-accent); border-radius: 8px; background: var(--landing-surface); color: var(--landing-accent); font-weight: 700; }
+.landing-shell .landing-nav-cta:hover { background: var(--landing-soft); color: var(--landing-accent-dark); }
 .landing-main { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
 .landing-hero { display: grid; grid-template-columns: minmax(0, 1.03fr) minmax(0, 0.97fr); gap: 56px; align-items: center; padding: 64px 0 48px; }
 .landing-copy { min-width: 0; }
@@ -292,8 +292,8 @@ body.landing-shell {
     font-weight: 600;
     transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
-.landing-button-primary { background: var(--landing-accent); color: white; box-shadow: 0 7px 16px -8px rgba(15, 118, 110, 0.55); }
-.landing-button-primary:hover { background: var(--landing-accent-dark); transform: translateY(-1px); }
+.landing-shell .landing-button-primary { background: var(--landing-accent); color: #ffffff; box-shadow: 0 7px 16px -8px rgba(15, 118, 110, 0.55); }
+.landing-shell .landing-button-primary:hover { background: var(--landing-accent-dark); color: #ffffff; transform: translateY(-1px); }
 .landing-button-secondary { border-color: var(--landing-line); background: var(--landing-surface); color: var(--landing-ink); }
 .landing-button-secondary:hover { border-color: var(--landing-accent); color: var(--landing-accent); }
 .landing-assurance { display: flex; flex-wrap: wrap; gap: 14px; margin: 15px 0 0; color: var(--landing-muted); font-size: 0.72rem; }
@@ -535,8 +535,8 @@ body.app-shell {
 .app-nav-links { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 17px; color: var(--app-muted); font-size: 0.79rem; }
 .app-nav-links > a:not(.app-nav-cta):hover,
 .app-nav-links > button:hover { color: var(--app-accent); }
-.app-nav-cta { padding: 8px 12px; border-radius: 8px; background: var(--app-accent); color: white; font-weight: 600; }
-.app-nav-cta:hover { background: var(--app-accent-dark); color: white; }
+.app-shell .app-nav-cta { padding: 8px 12px; border-radius: 8px; background: var(--app-accent); color: #ffffff; font-weight: 600; }
+.app-shell .app-nav-cta:hover { background: var(--app-accent-dark); color: #ffffff; }
 .app-main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 48px; }
 .app-footer { max-width: 1180px; margin: 0 auto; padding: 22px 24px 30px; border-top: 1px solid var(--app-line); color: var(--app-muted); font-size: 0.75rem; }
 .app-footer a:hover { color: var(--app-accent); }

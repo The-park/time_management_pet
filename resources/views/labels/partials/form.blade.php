@@ -1,5 +1,6 @@
 @php
     $categoryValue = old('category', $activityLabel?->category ?? 'productive');
+    $focusAreaValue = old('focus_area', $activityLabel?->focus_area ?? 'life');
     $colorValue = old('color', $activityLabel?->color ?? '#0f766e');
 @endphp
 <form method="POST" action="{{ $action }}" class="space-y-4">
@@ -12,6 +13,17 @@
             placeholder="e.g. Study, Job, Reels, Helping at home"
             class="w-full rounded-lg bg-slate-900/70 border border-slate-700 px-3 py-2 text-slate-100 placeholder-slate-500">
         @error('name')<p class="mt-1 text-xs text-rose-400">{{ $message }}</p>@enderror
+    </div>
+    <div>
+        <label for="focus_area" class="block text-xs uppercase tracking-[0.2em] text-slate-400 mb-1">Focus area</label>
+        <select id="focus_area" name="focus_area" required
+            class="w-full rounded-lg bg-slate-900/70 border border-slate-700 px-3 py-2 text-slate-100">
+            @foreach (['study' => 'Study', 'life' => 'Life', 'recovery' => 'Recovery', 'other' => 'Other'] as $value => $text)
+                <option value="{{ $value }}" @selected($focusAreaValue === $value)>{{ $text }}</option>
+            @endforeach
+        </select>
+        <p class="mt-1 text-xs text-slate-500">Study includes this label in study reports, independently of its classification. Existing labels default to Life.</p>
+        @error('focus_area')<p class="mt-1 text-xs text-rose-400">{{ $message }}</p>@enderror
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>

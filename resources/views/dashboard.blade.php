@@ -14,10 +14,8 @@
             ? \App\Models\ActivityLabel::query()
                 ->orderBy('is_archived')
                 ->orderBy('name')
-                ->get(['id', 'name', 'category', 'focus_area', 'color', 'is_archived'])
+                ->get(['id', 'name', 'category', 'color', 'is_archived'])
             : collect();
-        $studyLabelIds = $activityLabels->where('focus_area', 'study')->pluck('id')->all();
-        $studyTrackingEnabled = count($studyLabelIds) > 0;
         [$endH, $endM] = array_map('intval', explode(':', $endTime));
         [$wakeH, $wakeM] = array_map('intval', explode(':', $wakeTime));
         $endMinsRef = $endH * 60 + $endM;
@@ -1805,7 +1803,6 @@
                 signupDateLabel: @json($signupDateLabel),
                 activeGoals: @json($activeGoalsForJs),
                 activityLabels: @json($activityLabelsForJs),
-                studyLabelIds: @json($studyLabelIds),
                 // Used by Last-7-Days tiles to link past days to their
                 // read-only detail report. {date} is replaced client-side.
                 dayDetailUrl: @json(route('history.day', ['date' => '__DATE__'])),

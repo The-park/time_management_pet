@@ -11,9 +11,12 @@
 | To save
 */
 
+// Unit tests get the full Laravel app too: pure-logic tests still rely on
+// container-resolved services and the config() helper (e.g. the revision
+// ladder default), which only exist once the foundation is booted.
 pest()->extend(Tests\TestCase::class)
  // ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
-    ->in('Feature');
+    ->in('Feature', 'Unit');
 
 /*
 |--------------------------------------------------------------------------

@@ -417,18 +417,20 @@ class RevisionFeatureTest extends TestCase
         $this->assertSame(2, $response->viewData('deferredCount'));
 
         // Overflow persisted as deferred-to-tomorrow; the rest stay due.
+        // whereDate() is required because the 'date' cast stores
+        // 'Y-m-d H:i:s' strings, so an exact 'Y-m-d' match never hits.
         $this->assertSame(
             2,
             RevisionTopic::withoutGlobalScopes()
                 ->where('user_id', $user->id)
-                ->where('next_due_date', $today->addDay()->toDateString())
+                ->whereDate('next_due_date', $today->addDay())
                 ->count()
         );
         $this->assertSame(
             5,
             RevisionTopic::withoutGlobalScopes()
                 ->where('user_id', $user->id)
-                ->where('next_due_date', $today->subDay()->toDateString())
+                ->whereDate('next_due_date', $today->subDay())
                 ->count()
         );
     }

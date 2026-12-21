@@ -157,11 +157,15 @@ class RevisionSchedulerService
      */
     public function sortDueTopics(Collection $topics): Collection
     {
+        // sortBy()'s array form routes through sortByMany(), which invokes
+        // each closure as a COMPARATOR — fn($a, $b): int — not as a value
+        // retriever. Every closure must therefore spaceship-compare two
+        // topics on a single key, or the sort silently becomes a no-op.
         return $topics->sortBy([
-            fn (RevisionTopic $t) => -(int) $t->overdue_days,
-            fn (RevisionTopic $t) => $t->deck === null ? "\xff" : (string) $t->deck,
-            fn (RevisionTopic $t) => mb_strtolower((string) $t->title),
-            fn (RevisionTopic $t) => (int) $t->id,
+            fn (RevisionTopic $a, RevisionTopic $b) => (int) $b->overdue_days <=> (int) $a->overdue_days,
+            fn (RevisionTopic $a, RevisionTopic $b) => ($a->deck === null ? "\xff" : (string) $a->deck) <=> ($b->deck === null ? "\xff" : (string) $b->deck),
+            fn (RevisionTopic $a, RevisionTopic $b) => mb_strtolower((string) $a->title) <=> mb_strtolower((string) $b->title),
+            fn (RevisionTopic $a, RevisionTopic $b) => (int) $a->id <=> (int) $b->id,
         ])->values();
     }
 

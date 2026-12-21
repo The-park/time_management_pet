@@ -150,6 +150,15 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/backup/config', [BackupController::class, 'updateConfig'])
         ->name('backup.config');
 
+    // Restore-from-backup-file. The controller re-checks the admin gate
+    // (backup_email_enabled) so users without the feature never see the
+    // page or the settings link, even with a stale tab open.
+    Route::get('/backup/restore', [BackupController::class, 'restoreForm'])
+        ->name('backup.restore');
+    Route::post('/backup/restore', [BackupController::class, 'restore'])
+        ->middleware('throttle:60,1')
+        ->name('backup.restore.store');
+
     // Naive Bayes activity classifier — local, no external API.
     // POST /classify           → predict productive vs unproductive
     // POST /classify/feedback  → record a user correction & retrain

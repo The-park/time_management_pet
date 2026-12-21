@@ -14,8 +14,14 @@
             ? \App\Models\ActivityLabel::query()
                 ->orderBy('is_archived')
                 ->orderBy('name')
-                ->get(['id', 'name', 'category', 'color', 'is_archived'])
+                ->get(['id', 'name', 'category', 'focus_area', 'color', 'is_archived'])
             : collect();
+        // Study-efficiency focus area. Labels marked "study" count toward the
+        // study reports independently of their life classification. Archived
+        // study labels still count so historical blocks remain attributable;
+        // with no study labels, study tracking stays disabled.
+        $studyLabelIds = $activityLabels->where('focus_area', 'study')->pluck('id')->all();
+        $studyTrackingEnabled = $studyLabelIds !== [];
         [$endH, $endM] = array_map('intval', explode(':', $endTime));
         [$wakeH, $wakeM] = array_map('intval', explode(':', $wakeTime));
         $endMinsRef = $endH * 60 + $endM;
@@ -1803,6 +1809,10 @@
                 signupDateLabel: @json($signupDateLabel),
                 activeGoals: @json($activeGoalsForJs),
                 activityLabels: @json($activityLabelsForJs),
+                // Labels marked focus_area=study; drives client-side study
+                // efficiency (STUDY_LABEL_IDS) so live updates match the
+                // server-rendered month/year panels.
+                studyLabelIds: @json($studyLabelIds),
                 // Used by Last-7-Days tiles to link past days to their
                 // read-only detail report. {date} is replaced client-side.
                 dayDetailUrl: @json(route('history.day', ['date' => '__DATE__'])),

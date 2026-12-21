@@ -36,7 +36,9 @@ class RevisionController extends Controller
         $today = $this->scheduler->today($user);
         $this->scheduler->applyMissedReviewPolicies($user, $today);
 
-        $due = $this->dueCollection($user, $today);
+        // Sort first (spec §4.4): most overdue leads the queue, so the
+        // overflow that gets deferred is always the least overdue.
+        $due = $this->scheduler->sortDueTopics($this->dueCollection($user, $today));
         [$queue, $deferred] = $this->scheduler->partitionByCap($due, $this->cap());
 
         foreach ($deferred as $topic) {

@@ -369,6 +369,36 @@
         </div>
 
         @include('partials.goal-alerts')
+
+        {{-- Revision Ladder — due-today card (repetitive-feature.md §4.0/§4.4).
+             Runs the idempotent missed-review policies first, then renders the
+             sorted, cap-partitioned queue with inline rating buttons. Overflow
+             is persisted as deferred-to-tomorrow so nothing vanishes silently. --}}
+        @php
+            $revisionScheduler = app(\App\Services\RevisionSchedulerService::class);
+            $revisionToday = $revisionScheduler->today(auth()->user());
+            $revisionScheduler->applyMissedReviewPolicies(auth()->user(), $revisionToday);
+            $revisionDueSorted = $revisionScheduler->sortDueTopics(
+                \App\Models\RevisionTopic::query()->dueOn($revisionToday->toDateString())->get()
+            );
+            [$revisionQueue, $revisionDeferred] = $revisionScheduler->partitionByCap(
+                $revisionDueSorted,
+                max(1, (int) config('revision.daily_cap', 5))
+            );
+            $revisionDeferredCount = $revisionDeferred->count();
+            foreach ($revisionDeferred as $deferredTopic) {
+                $deferredTopic->next_due_date = $revisionToday->addDay()->toDateString();
+                $deferredTopic->overdue_days = 0;
+                $deferredTopic->save();
+            }
+        @endphp
+        <div class="mb-8">
+            @include('partials.revision-due', [
+                'queue' => $revisionQueue,
+                'deferredCount' => $revisionDeferredCount,
+                'dailyCap' => config('revision.daily_cap', 5),
+            ])
+        </div>
     @else
         @include('partials.guest-hero')
     @endauth
@@ -3168,6 +3198,13 @@
                             ? '<button class="rounded-md border border-slate-700 hover:border-[var(--chrono-blue)]/60 hover:text-[var(--chrono-blue)] text-xs px-2 py-1 text-slate-300 transition-colors" data-block-edit>Edit</button>'
                             : '';
 
+                        // Revision Ladder capture entry (repetitive-feature.md §4.0).
+                        // Opens the shared deck picker; the handler lives in the
+                        // pushed script at the bottom of this view. block.id is
+                        // either a client id (stored server-side as external_id)
+                        // or an 'srv_<id>' snapshot id — both resolve server-side.
+                        const revisionButton = `<button type="button" data-block-revision data-revision-key="${escapeHtml(String(block.id ?? ''))}" title="Add this study block to your revision ladder" class="rounded-md border border-slate-700 hover:border-[var(--chrono-orange)]/60 hover:text-[var(--chrono-orange)] text-xs px-2 py-1 text-slate-300 transition-colors">📚 Revision</button>`;
+
                         // Time cells: font-digital + nowrap so "12:45 PM" never
                         // splits onto two lines. Reason cell allows word-wrap +
                         // breaks so a long unspaced run (e.g. "ssssssssss…")
@@ -3194,6 +3231,7 @@
                             <td class="px-4 py-3">
                                 <div class="flex justify-end gap-2">
                                     ${editButton}
+                                    ${revisionButton}
                                     <button class="rounded-md border border-rose-500/30 hover:border-rose-400 hover:bg-rose-500/10 text-xs px-2 py-1 text-rose-300 transition-colors" data-block-delete>Delete</button>
                                 </div>
                             </td>
@@ -7666,5 +7704,137 @@
                 updateAll();
             })();
         </script>
+    {{-- Revision Ladder: shared deck picker for the client-rendered block
+         table (repetitive-feature.md §4.0). One singleton popover serves
+         every row's 📚 Revision button; capture POSTs JSON to
+         revisions.capture and swaps the button for an Undo form on success. --}}
+    <script>
+        (() => {
+            if (window.__revisionPickerInit) return;
+            window.__revisionPickerInit = true;
+
+            const decks = @json(auth()->check() ? \App\Models\RevisionTopic::query()->whereNotNull('deck')->distinct()->orderBy('deck')->pluck('deck') : collect());
+            const captureUrl = @json(route('revisions.capture'));
+
+            let picker = null;
+            let pendingBtn = null;
+            let pendingKey = '';
+
+            const csrf = () =>
+                document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const toast = (message, tone) => {
+                if (window.showToast) { window.showToast(message, { tone: tone || 'success' }); return; }
+                console.info('[revision]', message);
+            };
+
+            const closePicker = () => picker?.classList.add('hidden');
+
+            const capture = async (deck) => {
+                if (!pendingKey) return;
+                try {
+                    const res = await window.axios.post(captureUrl, {
+                        time_block_key: pendingKey,
+                        deck: deck,
+                    }, {
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf() },
+                    });
+                    const data = res.data || {};
+                    closePicker();
+                    if (data.already) { toast(data.message || 'Already captured.', 'warn'); return; }
+                    toast(data.message || 'Added to revision.', 'success');
+                    if (pendingBtn && data.undo_url) {
+                        const form = document.createElement('form');
+                        form.method = 'POST';
+                        form.action = data.undo_url;
+                        form.className = 'inline-flex';
+                        const token = document.createElement('input');
+                        token.type = 'hidden';
+                        token.name = '_token';
+                        token.value = csrf();
+                        form.appendChild(token);
+                        const btn = document.createElement('button');
+                        btn.type = 'submit';
+                        btn.title = 'Undo this capture';
+                        btn.className = 'rounded-md border border-amber-500/40 hover:border-amber-400 hover:bg-amber-500/10 text-xs px-2 py-1 text-amber-300 transition-colors';
+                        btn.textContent = '↩ Undo';
+                        form.appendChild(btn);
+                        pendingBtn.replaceWith(form);
+                    }
+                } catch (err) {
+                    toast(err?.response?.data?.message || 'Could not add to revision — please try again.', 'error');
+                }
+            };
+
+            const ensurePicker = () => {
+                if (picker) return picker;
+                picker = document.createElement('div');
+                picker.className = 'hidden fixed z-50 w-60 rounded-xl border border-slate-700 bg-slate-900 p-2.5 shadow-2xl';
+                picker.innerHTML = `
+                    <p class="px-1 pb-1.5 text-[0.6rem] uppercase tracking-wider text-slate-500">Add to deck</p>
+                    <div class="flex flex-wrap gap-1" data-picker-decks></div>
+                    <form class="mt-2 flex items-center gap-1" data-picker-form>
+                        <input type="text" maxlength="120" placeholder="New deck…"
+                               class="w-full rounded-md border border-slate-700 bg-slate-950/60 px-2 py-1 text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none"
+                               data-picker-input>
+                        <button type="submit"
+                                class="shrink-0 rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300">Add</button>
+                    </form>`;
+                document.body.appendChild(picker);
+
+                const decksEl = picker.querySelector('[data-picker-decks]');
+                if (decks.length === 0) {
+                    decksEl.innerHTML = '<p class="px-1 pb-1 text-[0.7rem] text-slate-500">No decks yet — create one below.</p>';
+                } else {
+                    decks.forEach((deck) => {
+                        const chip = document.createElement('button');
+                        chip.type = 'button';
+                        chip.className = 'rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[0.7rem] text-cyan-200 hover:bg-cyan-500/25 transition-colors';
+                        chip.textContent = deck;
+                        chip.addEventListener('click', () => capture(deck));
+                        decksEl.appendChild(chip);
+                    });
+                }
+
+                picker.querySelector('[data-picker-form]').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const value = picker.querySelector('[data-picker-input]').value.trim();
+                    if (value !== '') capture(value);
+                });
+
+                return picker;
+            };
+
+            const openPicker = (btn) => {
+                pendingBtn = btn;
+                pendingKey = btn.dataset.revisionKey || '';
+                if (pendingKey === '') {
+                    toast('This block has no id yet — let it sync, then try again.', 'warn');
+                    return;
+                }
+                const el = ensurePicker();
+                el.classList.remove('hidden');
+                const rect = btn.getBoundingClientRect();
+                const width = 240;
+                el.style.left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)) + 'px';
+                el.style.top = (rect.bottom + 6) + 'px';
+                requestAnimationFrame(() => {
+                    // Flip above the button if it would overflow the viewport.
+                    if (rect.bottom + 6 + el.offsetHeight > window.innerHeight - 8) {
+                        el.style.top = Math.max(8, rect.top - el.offsetHeight - 6) + 'px';
+                    }
+                });
+            };
+
+            document.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-block-revision]');
+                if (btn) { openPicker(btn); return; }
+                if (picker && !picker.contains(e.target)) closePicker();
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closePicker();
+            });
+        })();
+    </script>
     @endpush
 @endsection

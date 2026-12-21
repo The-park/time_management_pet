@@ -243,6 +243,14 @@
                                             # {{ $row['customLabelName'] }}
                                         </span>
                                     @endif
+                                    {{-- Capture this study block into the Revision Ladder (§4.0). --}}
+                                    <div class="mt-1.5">
+                                        @include('partials.add-to-revision', [
+                                            'blockKey' => $row['id'],
+                                            'blockTitle' => $row['reason'],
+                                            'decks' => $revisionDecks ?? collect(),
+                                        ])
+                                    </div>
                                 </td>
                                 <td class="py-3">
                                     <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[0.65rem] uppercase tracking-wider border {{ $chipClass }}">

@@ -26,6 +26,12 @@ class BackupRestoreTest extends TestCase
             'backup_email_enabled' => true,
             'backup_auto_daily' => false,
             'backup_email_address' => 'backup@example.com',
+            // The account must pre-date the seeded history. DataExportService
+            // clamps a null range start to the signup date, so a user created
+            // "today" would produce an inverted/empty block window
+            // (signup-today 00:00 → yesterday 23:59) and every restore
+            // assertion about blocks would see a file with zero blocks.
+            'created_at' => now()->subDays(15),
         ], $attributes));
     }
 

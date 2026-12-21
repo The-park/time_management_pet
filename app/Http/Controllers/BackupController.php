@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Mail\UserDataBackupMail;
 use App\Models\DataExportLog;
+use App\Services\BackupRestoreService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 /**
  * User-facing email-backup endpoints.
@@ -153,5 +155,97 @@ class BackupController extends Controller
             : 'Daily auto-backup OFF. You can still send manually any time.';
 
         return back()->with('toast', $msg);
+    }
+
+    /**
+     * Restore page. Only exists for accounts with the email-backup gate —
+     * users without it never see the link and get bounced here too.
+     */
+    public function restoreForm(Request $request): View|RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user, 401);
+
+        if (! $user->backup_email_enabled) {
+            return redirect()
+                ->route('settings.show')
+                ->with('toast', 'Restore is only available while email backup is enabled on your account.');
+        }
+
+        return view('backup.restore');
+    }
+
+    /**
+     * Re-import an emailed backup JSON file. The service enforces the
+     * day-gap merge rule: existing days win, only missing days are
+     * written, and nothing is ever duplicated.
+     */
+    public function restore(Request $request, BackupRestoreService $service): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user, 401);
+
+        if (! $user->backup_email_enabled) {
+            return back()->with('toast', 'Restore is only available while email backup is enabled on your account.');
+        }
+
+        $data = $request->validate([
+            // No mimes rule on purpose: the file is never stored, only
+            // parsed, and some inboxes save the attachment as .txt/.dat.
+            // Size cap keeps parsing cheap; json validation happens next.
+            'backup_file' => ['required', 'file', 'max:10240'],
+        ]);
+
+        $json = $request->file('backup_file')->get();
+        if (! is_string($json) || trim($json) === '') {
+            throw ValidationException::withMessages([
+                'backup_file' => 'The uploaded file is empty. Upload the .json file exactly as it was emailed to you.',
+            ]);
+        }
+
+        $payload = $service->parse($json);
+        $summary = $service->restore($user, $payload);
+
+        return back()->with('toast', $this->restoreToast($summary));
+    }
+
+    /** Human-readable summary of a restore run for the toast banner. */
+    private function restoreToast(array $summary): string
+    {
+        $parts = [];
+
+        if ($summary['blocks_restored'] > 0) {
+            $parts[] = $summary['blocks_restored'].' time block'.($summary['blocks_restored'] === 1 ? '' : 's')
+                .' across '.$summary['days_restored'].' restored day'.($summary['days_restored'] === 1 ? '' : 's');
+        }
+        if ($summary['labels_created'] > 0) {
+            $parts[] = $summary['labels_created'].' label'.($summary['labels_created'] === 1 ? '' : 's');
+        }
+        if ($summary['goals_created'] > 0) {
+            $parts[] = $summary['goals_created'].' goal'.($summary['goals_created'] === 1 ? '' : 's');
+        }
+        if ($summary['rules_created'] > 0) {
+            $parts[] = $summary['rules_created'].' rule'.($summary['rules_created'] === 1 ? '' : 's');
+        }
+
+        if ($parts === []) {
+            $note = 'Nothing was restored';
+            if ($summary['blocks_skipped_existing_days'] > 0) {
+                $note .= ' — every day in the file already exists on the server, and your live data always wins';
+            } elseif ($summary['blocks_skipped_today'] > 0) {
+                $note .= ' — the file only contained today or future days';
+            }
+            return $note.'.';
+        }
+
+        $msg = 'Restored '.implode(', ', $parts).'.';
+        if ($summary['blocks_skipped_existing_days'] > 0) {
+            $msg .= ' Days that already existed on the server were left untouched.';
+        }
+        if ($summary['blocks_skipped_today'] > 0) {
+            $msg .= ' Today\'s blocks in the file were skipped (today is still in progress).';
+        }
+
+        return $msg;
     }
 }

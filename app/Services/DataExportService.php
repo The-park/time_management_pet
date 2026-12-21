@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ActivityLabel;
 use App\Models\Goal;
+use App\Models\GoalLog;
 use App\Models\Rule;
 use App\Models\TimeBlock;
 use App\Models\User;
@@ -78,6 +79,11 @@ class DataExportService
                 'custom_label_name' => $b->custom_label_name,
                 'category_manual' => (bool) $b->category_manual,
                 'auto_filled'     => (bool) $b->auto_filled,
+                // Sync-contract fields. Without these a restored block
+                // would silently lose its origin and split/ambiguity state.
+                'source'              => $b->source,
+                'split_migrated'      => (bool) $b->split_migrated,
+                'ambiguity_pending'   => (bool) $b->ambiguity_pending,
                 'created_at'      => optional($b->created_at)->toIso8601String(),
                 'updated_at'      => optional($b->updated_at)->toIso8601String(),
             ];
@@ -126,6 +132,25 @@ class DataExportService
             ];
         })->all();
 
+        // Goal audit trail. `goal_id` references the `id` of a goal inside
+        // this same file, so BackupRestoreService can remap logs onto
+        // recreated goals when a backup is re-imported.
+        $goalLogs = GoalLog::withoutGlobalScopes()
+            ->where('user_id', $user->id)
+            ->orderBy('id')
+            ->get();
+
+        $goalLogsOut = $goalLogs->map(function (GoalLog $l) {
+            return [
+                'goal_id'    => $l->goal_id,
+                'action'     => $l->action,
+                'old_value'  => is_array($l->old_value) ? $l->old_value : null,
+                'new_value'  => is_array($l->new_value) ? $l->new_value : null,
+                'reason'     => (string) ($l->reason ?? ''),
+                'created_at' => optional($l->created_at)->toIso8601String(),
+            ];
+        })->all();
+
         return [
             'meta' => [
                 'schema_version' => self::SCHEMA_VERSION,
@@ -137,6 +162,7 @@ class DataExportService
                 'goals_count'    => count($goalsOut),
                 'rules_count'    => count($rulesOut),
                 'activity_labels_count' => count($labelsOut),
+                'goal_logs_count' => count($goalLogsOut),
                 'is_complete'    => $rangeStart->lessThanOrEqualTo($signup),
             ],
             'user' => [
@@ -151,6 +177,7 @@ class DataExportService
             ],
             'time_blocks' => $blocksOut,
             'goals'       => $goalsOut,
+            'goal_logs'   => $goalLogsOut,
             'rules'       => $rulesOut,
             'activity_labels' => $labelsOut,
         ];

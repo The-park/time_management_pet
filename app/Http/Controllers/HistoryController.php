@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\RevisionTopic;
 use App\Models\TimeBlock;
 use App\Services\SleepScheduleService;
 use Carbon\CarbonImmutable;
@@ -67,6 +68,7 @@ class HistoryController extends Controller
                 $rowCat = 'productive';
             }
             $rows[] = [
+                'id' => $b->id,
                 'start' => $b->start_time->format('g:i A'),
                 'end' => $b->end_time?->format('g:i A') ?: '—',
                 'durationMs' => $durationMs,
@@ -137,6 +139,14 @@ class HistoryController extends Controller
             'sleepPerNightLabel' => $this->formatHourMinute($sleepPerNightMin),
             'sleepWindowLabel' => $sleepWindowLabel,
             'totalDayMs' => 24 * 60 * 60 * 1000,
+            // Deck list for the "📚 Add to revision" capture widget on each
+            // block row (repetitive-feature.md §4.0). Tenant-scoped by the
+            // model's BelongsToUser global scope.
+            'revisionDecks' => RevisionTopic::query()
+                ->whereNotNull('deck')
+                ->distinct()
+                ->orderBy('deck')
+                ->pluck('deck'),
         ]);
     }
 

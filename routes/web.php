@@ -16,6 +16,7 @@ use App\Http\Controllers\GoalController;
 use App\Http\Controllers\HistoryController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QuoteController;
+use App\Http\Controllers\RevisionController;
 use App\Http\Controllers\RuleController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TimeBlockSyncController;
@@ -133,6 +134,23 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/goals/{goal}/abandon', [GoalController::class, 'abandon'])->whereNumber('goal')->name('goals.abandon');
     Route::get('/goals/{goal}/logs', [GoalController::class, 'logs'])->whereNumber('goal')->name('goals.logs');
     Route::delete('/goals/{goal}', [GoalController::class, 'destroy'])->whereNumber('goal')->name('goals.destroy');
+
+    // Revision Ladder — spaced-repetition review (repetitive-feature.md).
+    // Capture happens from logged time blocks (dashboard / history widgets);
+    // these routes serve the deck browser, inline reviews, and the missed-
+    // review actions (snooze / pause / resume / relearn / undo).
+    Route::get('/revisions', [RevisionController::class, 'index'])->name('revisions.index');
+    Route::post('/revisions/capture', [RevisionController::class, 'capture'])
+        ->middleware('throttle:120,1')
+        ->name('revisions.capture');
+    Route::post('/revisions/snooze', [RevisionController::class, 'snooze'])->name('revisions.snooze');
+    Route::get('/revisions/{revisionTopic}', [RevisionController::class, 'show'])->whereNumber('revisionTopic')->name('revisions.show');
+    Route::post('/revisions/{revisionTopic}/review', [RevisionController::class, 'review'])->whereNumber('revisionTopic')->name('revisions.review');
+    Route::post('/revisions/{revisionTopic}/undo', [RevisionController::class, 'undo'])->whereNumber('revisionTopic')->name('revisions.undo');
+    Route::post('/revisions/{revisionTopic}/pause', [RevisionController::class, 'pause'])->whereNumber('revisionTopic')->name('revisions.pause');
+    Route::post('/revisions/{revisionTopic}/resume', [RevisionController::class, 'resume'])->whereNumber('revisionTopic')->name('revisions.resume');
+    Route::post('/revisions/{revisionTopic}/relearn', [RevisionController::class, 'relearn'])->whereNumber('revisionTopic')->name('revisions.relearn');
+    Route::delete('/revisions/{revisionTopic}', [RevisionController::class, 'destroy'])->whereNumber('revisionTopic')->name('revisions.destroy');
 
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');

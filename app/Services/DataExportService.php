@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\ActivityLabel;
 use App\Models\Goal;
 use App\Models\GoalLog;
+use App\Models\RevisionReview;
+use App\Models\RevisionTopic;
 use App\Models\Rule;
 use App\Models\TimeBlock;
 use App\Models\User;
@@ -22,7 +24,7 @@ use Carbon\CarbonImmutable;
  */
 class DataExportService
 {
-    public const SCHEMA_VERSION = 4;
+    public const SCHEMA_VERSION = 5;
 
     /**
      * Build the export payload as a PHP array. JSON-encoding is left
@@ -31,7 +33,7 @@ class DataExportService
      *
      * @param  CarbonImmutable|null  $rangeStart  inclusive; null = signup date
      * @param  CarbonImmutable|null  $rangeEnd    inclusive; null = today end-of-day
-     * @return array{meta:array, user:array, time_blocks:array, goals:array, rules:array}
+     * @return array{meta:array, user:array, time_blocks:array, goals:array, goal_logs:array, rules:array, activity_labels:array, revision_topics:array, revision_reviews:array}
      */
     public function build(User $user, ?CarbonImmutable $rangeStart = null, ?CarbonImmutable $rangeEnd = null): array
     {
@@ -151,6 +153,56 @@ class DataExportService
             ];
         })->all();
 
+        // Revision Ladder (spaced repetition). Stateful entities like goals:
+        // the whole ladder is exported regardless of the block range, because
+        // a half-restored ladder is useless for disaster recovery.
+        // `revision_topic_id` references the `id` of a revision_topics entry
+        // inside this same file, so BackupRestoreService can remap reviews
+        // onto recreated topics.
+        $revisionTopics = RevisionTopic::withoutGlobalScopes()
+            ->where('user_id', $user->id)
+            ->orderBy('id')
+            ->get();
+
+        $revisionTopicsOut = $revisionTopics->map(function (RevisionTopic $t) {
+            return [
+                'id'                   => $t->id,
+                'deck'                 => $t->deck,
+                'title'                => $t->title,
+                // Encrypted in storage; auto-decrypted by the cast on read.
+                'description'          => (string) ($t->description ?? ''),
+                'source_time_block_id' => $t->source_time_block_id,
+                'ladder'               => is_array($t->ladder) ? $t->ladder : [],
+                'step_index'           => (int) $t->step_index,
+                'fuzzy_streak'         => (int) $t->fuzzy_streak,
+                'next_due_date'        => optional($t->next_due_date)->toDateString(),
+                'last_reviewed_at'     => optional($t->last_reviewed_at)->toIso8601String(),
+                'overdue_days'         => (int) $t->overdue_days,
+                'status'               => $t->status,
+                'paused_until'         => optional($t->paused_until)->toDateString(),
+                'graduated_at'         => optional($t->graduated_at)->toIso8601String(),
+                'created_at'           => optional($t->created_at)->toIso8601String(),
+            ];
+        })->all();
+
+        $revisionReviewsOut = RevisionReview::withoutGlobalScopes()
+            ->where('user_id', $user->id)
+            ->orderBy('id')
+            ->get()
+            ->map(function (RevisionReview $r) {
+                return [
+                    'revision_topic_id' => $r->revision_topic_id,
+                    'reviewed_at'       => optional($r->reviewed_at)->toIso8601String(),
+                    'rating'            => $r->rating,
+                    'from_step'         => (int) $r->from_step,
+                    'to_step'           => (int) $r->to_step,
+                    'next_due'          => optional($r->next_due)->toDateString(),
+                    // Encrypted in storage; auto-decrypted by the cast on read.
+                    'note'              => (string) ($r->note ?? ''),
+                    'created_at'        => optional($r->created_at)->toIso8601String(),
+                ];
+            })->all();
+
         return [
             'meta' => [
                 'schema_version' => self::SCHEMA_VERSION,
@@ -163,6 +215,8 @@ class DataExportService
                 'rules_count'    => count($rulesOut),
                 'activity_labels_count' => count($labelsOut),
                 'goal_logs_count' => count($goalLogsOut),
+                'revision_topics_count' => count($revisionTopicsOut),
+                'revision_reviews_count' => count($revisionReviewsOut),
                 'is_complete'    => $rangeStart->lessThanOrEqualTo($signup),
             ],
             'user' => [
@@ -180,6 +234,8 @@ class DataExportService
             'goal_logs'   => $goalLogsOut,
             'rules'       => $rulesOut,
             'activity_labels' => $labelsOut,
+            'revision_topics' => $revisionTopicsOut,
+            'revision_reviews' => $revisionReviewsOut,
         ];
     }
 

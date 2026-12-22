@@ -40,9 +40,9 @@
                 </li>
                 <li class="flex gap-2">
                     <span class="text-[var(--chrono-blue)]" aria-hidden="true">4.</span>
-                    <span><strong class="text-slate-200">Labels, goals and rules come back too.</strong> Existing ones are
-                    kept; missing ones are recreated and linked to the restored blocks. Goal history logs return
-                    with recreated goals.</span>
+                    <span><strong class="text-slate-200">Labels, goals, rules and Revision Ladder topics come back too.</strong> Existing ones are
+                    kept; missing ones are recreated and linked to the restored blocks. Goal history logs and review
+                    history return with their recreated parents.</span>
                 </li>
                 <li class="flex gap-2">
                     <span class="text-[var(--chrono-blue)]" aria-hidden="true">5.</span>

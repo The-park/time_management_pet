@@ -28,8 +28,10 @@ class BackupController extends Controller
      *   - 'complete' → signup_date → today (`manual_complete`)
      *   - 'range'    → user-chosen from/to (`manual_range`)
      *
-     * The mailable is `ShouldQueue`, so this returns immediately and the
-     * heavy lifting (DB read, JSON encode) happens in the worker.
+     * The mailable is sent synchronously (same path Fortify uses for
+     * password-reset mail), so the export + SMTP round-trip happen inside
+     * this request and no queue worker is required. SMTP failures flip the
+     * log row to 'failed' and surface a toast — never a bare 500.
      */
     public function send(Request $request): RedirectResponse
     {
@@ -226,6 +228,9 @@ class BackupController extends Controller
         }
         if ($summary['rules_created'] > 0) {
             $parts[] = $summary['rules_created'].' rule'.($summary['rules_created'] === 1 ? '' : 's');
+        }
+        if ($summary['revision_topics_created'] > 0) {
+            $parts[] = $summary['revision_topics_created'].' revision topic'.($summary['revision_topics_created'] === 1 ? '' : 's');
         }
 
         if ($parts === []) {

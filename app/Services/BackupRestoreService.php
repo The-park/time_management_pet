@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\ActivityLabel;
 use App\Models\Goal;
 use App\Models\GoalLog;
+use App\Models\RevisionReview;
+use App\Models\RevisionTopic;
 use App\Models\Rule;
 use App\Models\TimeBlock;
 use App\Models\User;
@@ -36,6 +38,11 @@ use Throwable;
  *    fresh id. Block label references are remapped through the new ids.
  *  - Goal audit logs are only recreated for goals that were themselves
  *    recreated (an existing goal keeps its own history).
+ *  - Revision Ladder topics are matched deck + title case-insensitively
+ *    (the same dedupe key the capture widget uses). Existing topics keep
+ *    their own review history; reviews are only rebuilt for topics this
+ *    restore created. The source-block link is dropped because restored
+ *    blocks receive fresh ids.
  *  - Profile settings (timezone, wake/sleep, gap threshold) are only
  *    filled in while the account still sits at its defaults — customised
  *    settings are never clobbered by an older file.
@@ -62,6 +69,10 @@ class BackupRestoreService
         'end_of_day_time' => '22:00',
         'gap_threshold_minutes' => 60,
     ];
+
+    public function __construct(private RevisionSchedulerService $scheduler)
+    {
+    }
 
     /**
      * Decode and structurally validate an uploaded backup file.
@@ -116,6 +127,13 @@ class BackupRestoreService
             $blocks = $this->restoreBlocks($user, $payload['time_blocks'], $labels['map']);
             $goals = $this->restoreGoals($user, $payload['goals'], $payload['goal_logs'] ?? []);
             $rules = $this->restoreRules($user, $payload['rules']);
+            // Pre-v5 files simply carry no revision sections; both default
+            // to empty and the ladder stays untouched.
+            $revisions = $this->restoreRevisionTopics(
+                $user,
+                $payload['revision_topics'] ?? [],
+                $payload['revision_reviews'] ?? [],
+            );
             $profile = $this->restoreProfile($user, $payload['user'] ?? []);
 
             // Bump the sync revision so open browser tabs discard their
@@ -124,7 +142,7 @@ class BackupRestoreService
                 $user->increment('time_blocks_revision');
             }
 
-            return array_merge($labels, $blocks, $goals, $rules, $profile);
+            return array_merge($labels, $blocks, $goals, $rules, $revisions, $profile);
         });
     }
 
@@ -483,6 +501,126 @@ class BackupRestoreService
     }
 
     /**
+     * Recreate missing Revision Ladder topics (match: deck + title,
+     * case-insensitive — the same dedupe key the capture widget uses) and
+     * their review history. Existing topics win and are never touched;
+     * reviews are only rebuilt for topics this restore created, so a
+     * surviving topic keeps its own honest audit trail.
+     *
+     * source_time_block_id is intentionally not remapped: block ids are
+     * auto-increment and a restored block gets a fresh id, so the link is
+     * dropped (null) rather than pointed at an unrelated row.
+     *
+     * @param  array<int,array<mixed,mixed>>  $topics
+     * @param  array<int,array<mixed,mixed>>  $reviews
+     * @return array{revision_topics_created:int, revision_topics_skipped:int, revision_reviews_created:int}
+     */
+    private function restoreRevisionTopics(User $user, array $topics, array $reviews): array
+    {
+        $existing = RevisionTopic::withoutGlobalScopes()
+            ->where('user_id', $user->id)
+            ->get()
+            ->keyBy(fn (RevisionTopic $t) => $this->revisionKey($t->deck, $t->title));
+
+        $map = [];          // old topic id => current topic id
+        $newTopicIds = [];  // ids of topics created by this restore
+        $created = 0;
+        $skipped = 0;
+
+        foreach ($topics as $topic) {
+            if (! is_array($topic)) {
+                $skipped++;
+                continue;
+            }
+            $title = trim((string) ($topic['title'] ?? ''));
+            if ($title === '') {
+                $skipped++;
+                continue;
+            }
+            $deck = is_string($topic['deck'] ?? null) ? mb_substr(trim($topic['deck']), 0, 120) : null;
+
+            $key = $this->revisionKey($deck, $title);
+            if (isset($existing[$key])) {
+                // Server copy wins; just remember the id mapping for reviews.
+                $map[(int) ($topic['id'] ?? 0)] = $existing[$key]->id;
+                $skipped++;
+                continue;
+            }
+
+            $status = in_array($topic['status'] ?? null, RevisionTopic::STATUSES, true)
+                ? $topic['status']
+                : RevisionTopic::STATUS_ACTIVE;
+
+            $new = RevisionTopic::create([
+                'user_id' => $user->id,
+                'deck' => $deck,
+                'title' => mb_substr($title, 0, 255),
+                'description' => is_string($topic['description'] ?? null) && trim($topic['description']) !== ''
+                    ? $topic['description']
+                    : null,
+                'source_time_block_id' => null,
+                'ladder' => $this->scheduler->normalizeLadder($topic['ladder'] ?? null),
+                'step_index' => min(255, max(0, (int) ($topic['step_index'] ?? 0))),
+                'fuzzy_streak' => min(255, max(0, (int) ($topic['fuzzy_streak'] ?? 0))),
+                'next_due_date' => $this->parseDay($topic['next_due_date'] ?? null),
+                'last_reviewed_at' => $this->parseDateTime($topic['last_reviewed_at'] ?? null),
+                'overdue_days' => min(65535, max(0, (int) ($topic['overdue_days'] ?? 0))),
+                'status' => $status,
+                'paused_until' => $this->parseDay($topic['paused_until'] ?? null),
+                'graduated_at' => $this->parseDateTime($topic['graduated_at'] ?? null),
+            ]);
+            $this->preserveCreatedAt($new, $topic['created_at'] ?? null);
+
+            $existing[$key] = $new;
+            $map[(int) ($topic['id'] ?? 0)] = $new->id;
+            $newTopicIds[$new->id] = true;
+            $created++;
+        }
+
+        // Audit rows are only rebuilt for topics this restore created — a
+        // surviving topic keeps its own history untouched.
+        $reviewsCreated = 0;
+        foreach ($reviews as $review) {
+            if (! is_array($review)) {
+                continue;
+            }
+            $oldTopicId = (int) ($review['revision_topic_id'] ?? 0);
+            $newTopicId = $map[$oldTopicId] ?? null;
+            if ($newTopicId === null || ! isset($newTopicIds[$newTopicId])) {
+                continue;
+            }
+            $rating = (string) ($review['rating'] ?? '');
+            if (! in_array($rating, RevisionReview::RATINGS, true)) {
+                continue;
+            }
+            RevisionReview::create([
+                'revision_topic_id' => $newTopicId,
+                'user_id' => $user->id,
+                'reviewed_at' => $this->parseDateTime($review['reviewed_at'] ?? null) ?? Carbon::now(),
+                'rating' => $rating,
+                'from_step' => min(255, max(0, (int) ($review['from_step'] ?? 0))),
+                'to_step' => min(255, max(0, (int) ($review['to_step'] ?? 0))),
+                'next_due' => $this->parseDay($review['next_due'] ?? null),
+                'note' => is_string($review['note'] ?? null) && trim($review['note']) !== ''
+                    ? mb_substr(trim($review['note']), 0, 2000)
+                    : null,
+            ]);
+            $reviewsCreated++;
+        }
+
+        return [
+            'revision_topics_created' => $created,
+            'revision_topics_skipped' => $skipped,
+            'revision_reviews_created' => $reviewsCreated,
+        ];
+    }
+
+    private function revisionKey(?string $deck, string $title): string
+    {
+        return mb_strtolower(trim((string) $deck)).'|'.mb_strtolower(trim($title));
+    }
+
+    /**
      * Fill profile settings from the backup, but only while the account
      * still sits at its defaults — anything the user customised after the
      * backup was taken is left alone.
@@ -567,7 +705,7 @@ class BackupRestoreService
         return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $value) ? $value : null;
     }
 
-    private function preserveCreatedAt(Goal|ActivityLabel|GoalLog $model, mixed $createdAt): void
+    private function preserveCreatedAt(Goal|ActivityLabel|GoalLog|RevisionTopic $model, mixed $createdAt): void
     {
         $parsed = $this->parseDateTime($createdAt);
         if ($parsed !== null) {

@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\ActivityLabel;
 use App\Models\Goal;
 use App\Models\GoalLog;
+use App\Models\RevisionReview;
+use App\Models\RevisionTopic;
 use App\Models\Rule;
 use App\Models\TimeBlock;
 use App\Models\User;
@@ -344,6 +346,142 @@ class BackupRestoreTest extends TestCase
             2,
             GoalLog::withoutGlobalScopes()->where('goal_id', $restoredGoal->id)->count()
         );
+    }
+
+    public function test_round_trip_restores_revision_topics_and_review_history(): void
+    {
+        $user = $this->backupUser();
+        $this->seedHistory($user);
+
+        // A captured topic mid-ladder, with user + system review rows.
+        $topic = RevisionTopic::create([
+            'user_id' => $user->id,
+            'deck' => 'CEH',
+            'title' => 'M05 Scanning',
+            'description' => 'Pentest phases notes',
+            'ladder' => [3, 7, 30],
+            'step_index' => 1,
+            'fuzzy_streak' => 0,
+            'next_due_date' => now()->subDays(2)->toDateString(),
+            'overdue_days' => 2,
+            'status' => 'active',
+        ]);
+        RevisionReview::create([
+            'revision_topic_id' => $topic->id,
+            'user_id' => $user->id,
+            'reviewed_at' => now()->subDays(2),
+            'rating' => RevisionReview::RATING_GOT_IT,
+            'from_step' => 0,
+            'to_step' => 1,
+            'next_due' => now()->subDays(2)->toDateString(),
+        ]);
+        RevisionReview::create([
+            'revision_topic_id' => $topic->id,
+            'user_id' => $user->id,
+            'reviewed_at' => now()->subDay(),
+            'rating' => RevisionReview::RATING_SYSTEM_DOWNGRADE,
+            'from_step' => 1,
+            'to_step' => 0,
+            'next_due' => now()->toDateString(),
+        ]);
+
+        $file = $this->exportFile($user);
+
+        // Simulate losing the ladder the way a wiped database would. Bulk
+        // deletes bypass the model's review-cascade event, so both tables
+        // are cleared explicitly.
+        RevisionTopic::withoutGlobalScopes()->where('user_id', $user->id)->delete();
+        RevisionReview::withoutGlobalScopes()->where('user_id', $user->id)->delete();
+
+        $this->actingAs($user)
+            ->post('/backup/restore', ['backup_file' => $file])
+            ->assertSessionHas('toast');
+
+        $restored = RevisionTopic::query()
+            ->where('user_id', $user->id)
+            ->where('title', 'M05 Scanning')
+            ->firstOrFail();
+
+        $this->assertSame('CEH', $restored->deck);
+        $this->assertSame([3, 7, 30], $restored->ladder);
+        $this->assertSame(1, $restored->step_index);
+        $this->assertSame('active', $restored->status);
+        $this->assertSame('Pentest phases notes', $restored->description);
+        $this->assertNotNull($restored->next_due_date);
+        // Provenance link is dropped, not remapped onto unrelated blocks.
+        $this->assertNull($restored->source_time_block_id);
+
+        $this->assertSame(
+            2,
+            RevisionReview::query()->where('revision_topic_id', $restored->id)->count()
+        );
+    }
+
+    public function test_restore_never_duplicates_existing_revision_topics(): void
+    {
+        $user = $this->backupUser();
+        $this->seedHistory($user);
+
+        $topic = RevisionTopic::create([
+            'user_id' => $user->id,
+            'deck' => 'CEH',
+            'title' => 'M05 Scanning',
+            'ladder' => [3, 7, 30],
+            'step_index' => 2,
+            'next_due_date' => now()->addDays(5)->toDateString(),
+            'status' => 'active',
+        ]);
+        RevisionReview::create([
+            'revision_topic_id' => $topic->id,
+            'user_id' => $user->id,
+            'reviewed_at' => now()->subDay(),
+            'rating' => RevisionReview::RATING_GOT_IT,
+            'from_step' => 1,
+            'to_step' => 2,
+            'next_due' => now()->addDays(5)->toDateString(),
+        ]);
+
+        $file = $this->exportFile($user);
+
+        // Restore on top of the surviving ladder: nothing changes.
+        $this->actingAs($user)
+            ->post('/backup/restore', ['backup_file' => $file])
+            ->assertSessionHas('toast');
+
+        $this->assertSame(1, RevisionTopic::query()->where('user_id', $user->id)->count());
+
+        $topic->refresh();
+        $this->assertSame(2, $topic->step_index); // live schedule wins, untouched
+        $this->assertSame(
+            1,
+            RevisionReview::query()->where('revision_topic_id', $topic->id)->count()
+        );
+    }
+
+    public function test_restore_accepts_v4_files_without_revision_sections(): void
+    {
+        $user = $this->backupUser();
+        $this->seedHistory($user);
+
+        // A pre-v5 backup file: valid, but carrying no revision data.
+        $service = app(DataExportService::class);
+        $payload = $service->build($user, null, CarbonImmutable::now()->subDay());
+        $payload['meta']['schema_version'] = 4;
+        unset($payload['revision_topics'], $payload['revision_reviews']);
+
+        $file = UploadedFile::fake()->createWithContent(
+            'chrono-backup-v4.json',
+            $service->toJson($payload),
+        );
+
+        $this->actingAs($user)
+            ->post('/backup/restore', ['backup_file' => $file])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('toast');
+
+        // Everything else still restored; the ladder simply stays empty.
+        $this->assertSame(2, TimeBlock::withoutGlobalScopes()->where('user_id', $user->id)->count());
+        $this->assertSame(0, RevisionTopic::query()->where('user_id', $user->id)->count());
     }
 
     public function test_profile_settings_are_refilled_only_while_at_defaults(): void

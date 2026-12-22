@@ -17,8 +17,10 @@
 @php
     $revisionDecks = $decks ?? collect();
 @endphp
+{{-- Blade's {{ }} already HTML-escapes; a second e() would double-escape
+     external-id keys containing & or quotes and break server resolution. --}}
 <div class="relative inline-block" data-revision-capture
-     data-block-key="{{ e((string) $blockKey) }}">
+     data-block-key="{{ (string) $blockKey }}">
     <button type="button" data-revision-toggle
             title="Add this study block to your revision ladder"
             aria-label="Add to revision"

@@ -4142,8 +4142,8 @@
 
              Derives a "what will I do next" schedule from the user's own
              history using a hybrid scorer:
-               score = 0.35*markov + 0.25*timeOfDay + 0.15*dow
-                     + 0.15*freq   + 0.10*recency
+               score = 0.35*markov + 0.30*timeOfDay + 0.15*dow
+                     + 0.15*freq   + 0.05*recency
              Every component is "count something, then divide" — no
              gradients, no neural nets, no servers. The model is rebuilt
              from blocks whenever they change, so the system is
@@ -4246,6 +4246,40 @@
                     if (!s || STOPWORDS.has(s)) return null;
                     return s;
                 };
+                // ── Activity identity.
+                //
+                // Keying activities by the raw reason string fragments the
+                // model: "CEH module 5", "CEH module 6" and "gym session"
+                // each become their own activity, every transition/time/freq
+                // count gets diluted across near-duplicates, and predictions
+                // degenerate into an echo of the most recent entries. Two
+                // rules keep identity stable:
+                //   1. A user-assigned activity label (customLabelName) is
+                //      the canonical identity when present — it is the one
+                //      string the user reuses on purpose, and it survives
+                //      server round-trips.
+                //   2. Otherwise the reason text is canonicalized by dropping
+                //      pure session qualifiers ("gym session" → "gym"),
+                //      falling back to the raw text when nothing survives
+                //      (so a bare "study" is never erased).
+                const REASON_MODIFIER_TOKENS = new Set([
+                    'session', 'sessions', 'time', 'today', 'yesterday',
+                    'morning', 'evening', 'night', 'hours', 'hour',
+                    'minutes', 'mins',
+                ]);
+                const canonicalReason = (label) => {
+                    const s = String(label || '').toLowerCase().trim().replace(/\s+/g, ' ');
+                    if (!s) return '';
+                    const tokens = s.split(' ').filter((t) => !REASON_MODIFIER_TOKENS.has(t));
+                    return tokens.length > 0 ? tokens.join(' ') : s;
+                };
+                // The single identity function for the whole module — model
+                // keys, Markov chaining, feedback and dismiss all use it.
+                const activityKeyOf = (block) => {
+                    const named = activityKey(block?.customLabelName || '');
+                    if (named) return named;
+                    return activityKey(canonicalReason(block?.label || ''));
+                };
                 // One-hour buckets, 0..23. The old two-hour buckets were too
                 // blurry for patterns like "10:00 study, 11:00 short break".
                 const bucketOf = (hour) => Math.max(0, Math.min(23, Math.floor(hour)));
@@ -4329,7 +4363,7 @@
                     let h = 0;
                     for (const b of blocks) {
                         if (!b) continue;
-                        const s = `${b.id}|${b.date}|${b.start}|${b.end}|${b.label}|${b.category}|${b.status || ''}`;
+                        const s = `${b.id}|${b.date}|${b.start}|${b.end}|${b.label}|${b.customLabelName || ''}|${b.category}|${b.status || ''}`;
                         for (let i = 0; i < s.length; i++) {
                             h = ((h << 5) - h + s.charCodeAt(i)) | 0;
                         }
@@ -4339,10 +4373,14 @@
 
                 // ── Feedback store (the learning loop).
                 //
-                // Each entry: { slotKey, predicted: {label, category},
+                // Each entry: { slotKey, key: canonicalKey|null,
+                //   predicted: {label, category},
                 //   verdict: 'useful'|'not_useful', actualLabel: string|null,
-                //   ts: epoch_ms }. FIFO eviction once the array hits
-                // FEEDBACK_MAX so localStorage stays bounded.
+                //   ts: epoch_ms }. `key` is the model's canonical activity
+                // identity (see activityKeyOf) so the ranking lookup matches
+                // even when the display label differs; older entries without
+                // it fall back to activityKey(predicted.label). FIFO eviction
+                // once the array hits FEEDBACK_MAX so storage stays bounded.
                 const loadFeedback = () => {
                     try {
                         const raw = localStorage.getItem(FEEDBACK_KEY);
@@ -4368,7 +4406,9 @@
                     const idx = {};   // slotKey -> labelKey -> { useful, notUseful }
                     for (const e of entries) {
                         if (!e || !e.slotKey) continue;
-                        const labelKey = activityKey(e.predicted?.label || '');
+                        // Prefer the stored canonical key; older entries
+                        // (pre-fix) only carry the display label.
+                        const labelKey = e.key || activityKey(e.predicted?.label || '');
                         if (!labelKey) continue;
                         if (!idx[e.slotKey]) idx[e.slotKey] = {};
                         const row = idx[e.slotKey][labelKey] || (idx[e.slotKey][labelKey] = { useful: 0, notUseful: 0 });
@@ -4406,14 +4446,15 @@
                         lastUsedTs:  {},      // for recency score
                         labelDisplay:{},      // key -> nicest display label
                         totalBlocks: 0,
+                        totalWeight: 0,     // Σ decay weights — freq denominator
                         distinctDays:0,
                     };
 
                     // Filter to logged, real blocks; sort chronologically.
                     const ordered = allBlocks
-                        .filter((b) => b && b.start && b.end && b.label)
+                        .filter((b) => b && b.start && b.end)
                         .filter((b) => b.status !== 'paused' && b.status !== 'active')
-                        .filter((b) => activityKey(b.label) !== null)
+                        .filter((b) => activityKeyOf(b) !== null)
                         .slice()
                         .sort((a, b) => {
                             if (a.date !== b.date) return a.date < b.date ? -1 : 1;
@@ -4427,12 +4468,15 @@
                     const nowMs = Date.now();
 
                     for (const b of ordered) {
-                        const k = activityKey(b.label);
+                        const k = activityKeyOf(b);
                         if (!k) continue;
 
                         days.add(b.date);
                         if (!state.labelDisplay[k]) {
-                            state.labelDisplay[k] = String(b.label).trim();
+                            // Prefer the user's label name — it is the
+                            // identity other blocks with this key reuse.
+                            const named = String(b.customLabelName || '').trim();
+                            state.labelDisplay[k] = named || String(b.label || '').trim();
                         }
 
                         // Block timestamp drives the decay weight. Older
@@ -4485,6 +4529,7 @@
                         }
 
                         state.totalBlocks += 1;   // count remains integer (gate threshold)
+                        state.totalWeight += w;   // Σ decay weights — freq denominator
                         prevKey = k;
                     }
                     state.distinctDays = days.size;
@@ -4549,12 +4594,20 @@
                     const dowSum   = sumOf(dowRow);
                     const now = Date.now();
                     const dismissed = state.dismissed || {};
+                    // Proper share distribution: decay-weighted counts over
+                    // the Σ of decay weights. The old denominator (raw block
+                    // count) shrank every freq value as history aged, which
+                    // silently double-counted recency. Fallback keeps
+                    // pre-fix cached state (no totalWeight) well-behaved.
+                    const freqTotal = Number.isFinite(state.totalWeight) && state.totalWeight > 0
+                        ? state.totalWeight
+                        : Math.max(1, state.totalBlocks);
                     const out = [];
                     for (const k of keys) {
                         const markov = ((transRow[k] || 0) + ALPHA) / (transSum + ALPHA * V);
                         const time   = ((timeRow[k]  || 0) + ALPHA) / (timeSum  + ALPHA * V);
                         const dow    = ((dowRow[k]   || 0) + ALPHA) / (dowSum   + ALPHA * V);
-                        const freq   = (state.freq[k] || 0) / Math.max(1, state.totalBlocks);
+                        const freq   = (state.freq[k] || 0) / freqTotal;
                         const daysSince = state.lastUsedTs[k]
                             ? Math.max(0, (now - state.lastUsedTs[k]) / 86400000)
                             : 365;
@@ -4736,7 +4789,9 @@
                                 startHHMM:  minToHHMM(loggedRowStart),
                                 endHHMM:    minToHHMM(loggedRowEnd),
                                 durationMin: loggedRowEnd - loggedRowStart,
-                                key:        activityKey(realLabel) || pick?.key || 'logged',
+                                // Canonical identity — must match the model
+                                // keys so feedback/dismiss/chaining align.
+                                key:        activityKeyOf(logged) || pick?.key || 'logged',
                                 label:      realLabel,
                                 category:   realCat,
                                 confidence: predicted?.confidence || 0,
@@ -4748,8 +4803,9 @@
                                 },
                                 predicted,
                             });
-                            // Chain Markov off what actually happened.
-                            prevKey = activityKey(realLabel) || prevKey;
+                            // Chain Markov off what actually happened —
+                            // canonical key, matching the model's vocabulary.
+                            prevKey = activityKeyOf(logged) || prevKey;
                         } else if (predicted) {
                             slots.push({
                                 kind,
@@ -5102,12 +5158,16 @@
                 // ── Feedback persistence. Appends a single entry and
                 // FIFO-trims to FEEDBACK_MAX. Returns the saved entry so
                 // the caller can re-render without re-reading from disk.
-                const recordFeedback = ({ slotKey, label, category, verdict, actualLabel }) => {
+                const recordFeedback = ({ slotKey, label, category, verdict, actualLabel, canonicalKey }) => {
                     if (!slotKey || !verdict) return null;
                     if (verdict !== 'useful' && verdict !== 'not_useful') return null;
                     const arr = loadFeedback();
                     const entry = {
                         slotKey,
+                        // Canonical model key (not just the display label)
+                        // so the ranking lookup always matches, even when
+                        // display and identity differ.
+                        key: canonicalKey || null,
                         predicted: {
                             label: String(label || ''),
                             category: category || 'productive',
@@ -5159,6 +5219,7 @@
                                         category: slot.predicted?.category || slot.category,
                                         verdict:  'not_useful',
                                         actualLabel,
+                                        canonicalKey: slot.predicted?.key || slot.key || null,
                                     });
                                     renderTable(modelState);
                                 };
@@ -5189,6 +5250,7 @@
                             category: slot.predicted?.category || slot.category,
                             verdict,
                             actualLabel: null,
+                            canonicalKey: slot.predicted?.key || slot.key || null,
                         });
                         renderTable(modelState);
                         return;
@@ -5298,13 +5360,14 @@
                     getState:       () => modelState,
                     predict:        () => modelState ? predictWholeDay(modelState) : [],
                     rebuild:        refresh,
-                    recordFeedback: ({ slotKey, label, verdict, actualLabel } = {}) => {
+                    recordFeedback: ({ slotKey, label, verdict, actualLabel, canonicalKey } = {}) => {
                         const entry = recordFeedback({
                             slotKey,
                             label,
                             category: 'productive',
                             verdict,
                             actualLabel,
+                            canonicalKey,
                         });
                         if (entry && modelState) renderTable(modelState);
                         return entry;

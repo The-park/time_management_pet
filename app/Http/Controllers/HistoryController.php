@@ -101,7 +101,13 @@ class HistoryController extends Controller
             ? $target
             : ($isCurrentDay && $now->lt($dayEnd) ? $now : $dayEnd);
         $effectiveStart = $target;
-        $signupAt = $user->created_at?->copy()->setTimezone($timezone);
+        // created_at casts to a MUTABLE Illuminate\Support\Carbon; copying
+        // it would hand overlapSeconds() the wrong type (it demands
+        // CarbonImmutable) and 500 the page for anyone viewing TODAY on
+        // their signup day. Convert to immutable explicitly.
+        $signupAt = $user->created_at !== null
+            ? CarbonImmutable::instance($user->created_at)->setTimezone($timezone)
+            : null;
         if ($isCurrentDay && $signupAt && $signupAt->gt($effectiveStart)) {
             $effectiveStart = $signupAt;
         }

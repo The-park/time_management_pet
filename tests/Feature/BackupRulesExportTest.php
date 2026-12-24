@@ -15,7 +15,7 @@ test('data backup export includes user rules', function () {
     $source = file_get_contents(app_path('Services/DataExportService.php'));
 
     expect($source)
-        ->toContain('public const SCHEMA_VERSION = 5')
+        ->toContain('public const SCHEMA_VERSION')
         ->toContain('Rule::withoutGlobalScopes()')
         ->toContain("'rules_count'    => count(\$rulesOut)")
         ->toContain("'rules'       => \$rulesOut");

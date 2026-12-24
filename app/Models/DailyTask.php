@@ -13,7 +13,8 @@ use Illuminate\Database\Eloquent\Model;
  * One row per task, discriminated by `kind`:
  *  - daily:  due_date-driven; TaskService rolls missed tasks forward and
  *            stamps `rolled_from` with the first missed day.
- *  - yearly: belongs to a calendar-year list capped at YEARLY_LIMIT rows.
+ *  - yearly: belongs to a calendar-year list (uncapped — list as many
+ *    necessary things as you want, then work through them).
  *
  * `title` / `description` are encrypted at rest (same cast as
  * TimeBlock.reason) — task text is private user data, same as daily logs.
@@ -32,8 +33,9 @@ class DailyTask extends Model
 
     public const STATUSES = [self::STATUS_PENDING, self::STATUS_COMPLETED];
 
-    /** Yearly lists are intentionally small: 10 necessary things per year. */
-    public const YEARLY_LIMIT = 10;
+    // NOTE: yearly lists are deliberately UNCAPPED (requirement revision,
+    // 24-Dec-2026 — TASKS_FEATURE_TRACKER.md A10): the user lists as many
+    // necessary things as they want for the year and works through them.
 
     /**
      * The attributes that are mass assignable.

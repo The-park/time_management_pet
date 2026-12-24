@@ -64,8 +64,6 @@ class TaskController extends Controller
             'completedByDay' => $completedByDay,
             'year' => $year,
             'yearly' => $yearly,
-            'yearlyLimit' => DailyTask::YEARLY_LIMIT,
-            'yearlyDone' => $yearly->where('status', DailyTask::STATUS_COMPLETED)->count(),
         ]);
     }
 

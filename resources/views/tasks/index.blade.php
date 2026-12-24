@@ -7,7 +7,11 @@
         $todayLabel = $today->format('l, F j, Y');
         $pendingCount = $pendingDaily->count();
         $rolledCount = $pendingDaily->filter(fn ($t) => $t->isRolledOver())->count();
-        $yearlyPct = $yearlyLimit > 0 ? min(100, (int) round(($yearlyDone / $yearlyLimit) * 100)) : 0;
+        // Yearly lists are uncapped (tracker T5/A10): progress is
+        // completed ÷ total-of-whatever-the-user-listed.
+        $yearlyTotal = $yearly->count();
+        $yearlyDone = $yearly->where('status', 'completed')->count();
+        $yearlyPct = $yearlyTotal > 0 ? (int) round(($yearlyDone / $yearlyTotal) * 100) : 0;
     @endphp
 
     {{-- Header --}}
@@ -28,7 +32,7 @@
                     <div class="text-[0.6rem] uppercase tracking-wider text-slate-500 mt-0.5">Rolled over</div>
                 </div>
                 <div class="rounded-xl border border-slate-800/60 bg-slate-900/40 px-4 py-3 text-center">
-                    <div class="font-digital text-2xl text-slate-100">{{ $yearlyDone }}/{{ $yearlyLimit }}</div>
+                    <div class="font-digital text-2xl text-slate-100">{{ $yearlyDone }}/{{ $yearlyTotal }}</div>
                     <div class="text-[0.6rem] uppercase tracking-wider text-slate-500 mt-0.5">{{ $year }} done</div>
                 </div>
             </div>
@@ -184,9 +188,9 @@
             <section class="chrono-panel rounded-2xl p-6 md:p-8">
                 <div class="flex items-baseline justify-between gap-3 mb-1">
                     <h2 class="font-display text-sm uppercase tracking-[0.3em] text-slate-300">{{ $year }} · Necessary things</h2>
-                    <span class="text-xs {{ $yearlyDone >= $yearlyLimit ? 'text-emerald-300' : 'text-slate-500' }}">{{ $yearlyDone }}/{{ $yearlyLimit }} done</span>
+                    <span class="text-xs {{ $yearlyTotal > 0 && $yearlyDone >= $yearlyTotal ? 'text-emerald-300' : 'text-slate-500' }}">{{ $yearlyDone }}/{{ $yearlyTotal }} done</span>
                 </div>
-                <p class="text-xs text-slate-500 mb-3">The {{ $yearlyLimit }} things that must happen this year. The list is capped so it stays a list, not a diary.</p>
+                <p class="text-xs text-slate-500 mb-3">Everything that must happen this year. List as many as you like, then work through them and check them off.</p>
 
                 <div class="h-1.5 rounded-full bg-slate-800/80 overflow-hidden mb-5" role="progressbar"
                     aria-valuenow="{{ $yearlyPct }}" aria-valuemin="0" aria-valuemax="100" aria-label="{{ $year }} yearly progress">
@@ -212,9 +216,6 @@
                     @error('title')
                         <p class="text-xs text-rose-400" aria-live="polite">{{ $message }}</p>
                     @enderror
-                    @error('yearly_title')
-                        <p class="text-xs text-rose-400" aria-live="polite">{{ $message }}</p>
-                    @enderror
                     <div class="flex justify-end">
                         <button type="submit"
                             class="inline-flex items-center gap-2 rounded-md border border-emerald-500/50 hover:bg-emerald-500/15 text-emerald-300 font-semibold px-4 py-2 text-sm transition-colors">
@@ -223,7 +224,7 @@
                     </div>
                 </form>
                 @if ($yearly->isEmpty())
-                    <p class="text-sm text-slate-500">No yearly goals yet — what are the {{ $yearlyLimit }} things {{ $year }} must deliver?</p>
+                    <p class="text-sm text-slate-500">No yearly goals yet — list everything {{ $year }} must deliver. As many as you want.</p>
                 @else
                     <ul class="space-y-2">
                         @foreach ($yearly as $task)

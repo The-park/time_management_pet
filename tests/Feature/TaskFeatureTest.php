@@ -206,26 +206,20 @@ class TaskFeatureTest extends TestCase
     // Yearly list (T5)
     // ------------------------------------------------------------------
 
-    public function test_yearly_list_caps_at_ten_items(): void
+    public function test_yearly_list_accepts_as_many_items_as_the_user_wants(): void
     {
+        // Requirement revision (tracker T5/A10): the yearly list is
+        // UNCAPPED — the user lists as many necessary things as they like.
         $user = $this->user();
         $year = (int) $this->today()->year;
 
-        for ($i = 1; $i <= DailyTask::YEARLY_LIMIT; $i++) {
+        for ($i = 1; $i <= 15; $i++) {
             $this->actingAs($user)
                 ->post('/tasks', ['kind' => 'yearly', 'year' => $year, 'title' => "Necessary thing {$i}"])
                 ->assertRedirect();
         }
 
-        $this->assertSame(DailyTask::YEARLY_LIMIT, DailyTask::query()->yearly()->count());
-
-        // The 11th is rejected with a friendly error scoped to the yearly
-        // form (a shared 'title' key would also light up the daily form).
-        $this->actingAs($user)
-            ->post('/tasks', ['kind' => 'yearly', 'year' => $year, 'title' => 'One too many'])
-            ->assertSessionHasErrors('yearly_title');
-
-        $this->assertSame(DailyTask::YEARLY_LIMIT, DailyTask::query()->yearly()->count());
+        $this->assertSame(15, DailyTask::query()->yearly()->count());
     }
 
     public function test_yearly_page_renders_progress_counter(): void
@@ -234,11 +228,13 @@ class TaskFeatureTest extends TestCase
         $year = (int) $this->today()->year;
         $this->task($user, ['kind' => DailyTask::KIND_YEARLY, 'year' => $year, 'title' => 'Renew passport']);
 
+        // 1 listed, 0 completed → "0/1 done" (uncapped: total is whatever
+        // the user listed, not a fixed 10).
         $this->actingAs($user)
             ->get('/tasks')
             ->assertOk()
             ->assertSee('Necessary things')
-            ->assertSee('0/'.DailyTask::YEARLY_LIMIT.' done');
+            ->assertSee('0/1 done');
     }
 
     // ------------------------------------------------------------------

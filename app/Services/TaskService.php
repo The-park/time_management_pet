@@ -6,15 +6,14 @@ use App\Models\DailyTask;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
-use Illuminate\Validation\ValidationException;
 
 /**
  * Daily / Yearly to-do tasks (TASKS_FEATURE_TRACKER.md §3).
  *
  * Pure-ish computation kept out of the controller: the rollover sweep is
- * idempotent (safe to run on every page load, like the revision policies),
- * completion stamps are centralized, and the yearly cap lives here so the
- * backup-restore path can bypass HTTP validation without losing it.
+ * idempotent (safe to run on every page load, like the revision policies)
+ * and completion stamps are centralized. Yearly lists are uncapped —
+ * list as many necessary things as you want and work through them.
  */
 class TaskService
 {
@@ -74,24 +73,12 @@ class TaskService
     }
 
     /**
-     * Create a yearly task. Enforces the 10-per-year cap (tracker T5) —
-     * the count includes completed items so the list never silently
-     * outgrows the user's stated intent of "10 necessary things".
-     *
-     * @throws ValidationException when the year's list is already full
+     * Create a yearly task. Yearly lists are UNCAPPED (requirement
+     * revision, 24-Dec-2026 — tracker T5/A10): the user lists as many
+     * necessary things as they want and completes them at their own pace.
      */
     public function createYearly(User $user, string $title, ?string $description, int $year, ?CarbonImmutable $targetDate = null): DailyTask
     {
-        if ($this->yearlyCount($user, $year) >= DailyTask::YEARLY_LIMIT) {
-            // Dedicated key (not 'title'): the Tasks page has TWO forms
-            // posting to the same endpoint, and a 'title' error would render
-            // under the daily form too — confusing. 'yearly_title' scopes
-            // the message to the yearly form only.
-            throw ValidationException::withMessages([
-                'yearly_title' => $year.' is already full — yearly lists hold '.DailyTask::YEARLY_LIMIT.' necessary things. Complete or delete one first.',
-            ]);
-        }
-
         return DailyTask::create([
             'user_id' => $user->id,
             'kind' => DailyTask::KIND_YEARLY,
@@ -101,19 +88,6 @@ class TaskService
             'status' => DailyTask::STATUS_PENDING,
             'year' => $year,
         ]);
-    }
-
-    /**
-     * How many yearly tasks (pending + completed) exist for a year.
-     */
-    public function yearlyCount(User $user, int $year): int
-    {
-        return DailyTask::query()
-            ->yearly()
-            ->withoutGlobalScopes()
-            ->where('user_id', $user->id)
-            ->where('year', $year)
-            ->count();
     }
 
     /**

@@ -86,6 +86,50 @@ class RevisionSchedulerService
     }
 
     /**
+     * Named ladder presets offered in the UI (spec §3):
+     * light [1,3,7] · standard [3,7,30] · deep [3,7,30,90].
+     *
+     * @return array<string, list<int>>
+     */
+    public function presets(): array
+    {
+        return config('revision.presets', [
+            'light' => [1, 3, 7],
+            'standard' => [3, 7, 30],
+            'deep' => [3, 7, 30, 90],
+        ]);
+    }
+
+    /**
+     * Parse a user-chosen schedule into a ladder: a preset key ('light',
+     * 'standard', 'deep'), or a custom list of day counts ("3, 7, 30, 90" —
+     * commas, spaces or slashes as separators). Empty/null → configured
+     * default. Returns null when the input matches neither a preset nor a
+     * list of positive integers, so the caller can reject it.
+     *
+     * @return list<int>|null
+     */
+    public function parseScheduleInput(?string $input): ?array
+    {
+        $input = trim((string) $input);
+        if ($input === '') {
+            return $this->defaultLadder();
+        }
+
+        $presets = $this->presets();
+        if (isset($presets[$input]) && is_array($presets[$input])) {
+            return $this->normalizeLadder($presets[$input]);
+        }
+
+        // Custom: digits separated by commas, spaces, or slashes only.
+        if (preg_match('/^\d+(?:[,\s\/]+\d+)*$/', $input) !== 1) {
+            return null;
+        }
+
+        return $this->normalizeLadder(preg_split('/[,\s\/]+/', $input) ?: []);
+    }
+
+    /**
      * Compute the next state after a rating (spec §4.1). Pure — takes the
      * current state and returns the new one; the caller persists.
      *
@@ -287,6 +331,32 @@ class RevisionSchedulerService
             'overdue_days' => 0,
             'status' => RevisionTopic::STATUS_ACTIVE,
         ]);
+    }
+
+    /**
+     * Replace a topic's ladder (spec §3 per-topic ladders). The topic keeps
+     * its ladder position, clamped to the new ladder's length. Queueable
+     * topics are rescheduled from today using the interval of their (clamped)
+     * step so the new schedule is always coherent; graduated/paused topics
+     * only get the new ladder stored — their due dates are owned by the
+     * graduate/resume flows.
+     *
+     * @param  list<int>  $ladder
+     */
+    public function applyLadder(RevisionTopic $topic, array $ladder, CarbonImmutable $today): void
+    {
+        $ladder = $this->normalizeLadder($ladder);
+        $step = max(0, min((int) $topic->step_index, count($ladder) - 1));
+
+        $topic->ladder = $ladder;
+        $topic->step_index = $step;
+
+        if (in_array($topic->status, RevisionTopic::QUEUEABLE_STATUSES, true)) {
+            $topic->next_due_date = $today->addDays($ladder[$step])->toDateString();
+            $topic->overdue_days = 0;
+        }
+
+        $topic->save();
     }
 
     // ---------------------------------------------------------------------

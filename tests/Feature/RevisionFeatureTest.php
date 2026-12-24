@@ -173,6 +173,130 @@ class RevisionFeatureTest extends TestCase
     }
 
     // ------------------------------------------------------------------
+    // Ladder presets + custom schedules (spec §3)
+    // ------------------------------------------------------------------
+
+    public function test_capture_accepts_a_preset_schedule(): void
+    {
+        $user = $this->user();
+        $block = $this->block($user, 'Chemistry — Alkanes');
+
+        $this->actingAs($user)
+            ->postJson('/revisions/capture', [
+                'time_block_key' => (string) $block->id,
+                'deck' => 'Chemistry',
+                'schedule' => 'deep',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $topic = RevisionTopic::withoutGlobalScopes()
+            ->where('user_id', $user->id)
+            ->firstOrFail();
+
+        $this->assertSame([3, 7, 30, 90], $topic->ladder);
+        $this->assertSame(
+            CarbonImmutable::today('UTC')->addDays(3)->toDateString(),
+            $topic->next_due_date->toDateString()
+        );
+    }
+
+    public function test_capture_accepts_a_custom_ladder_and_rejects_garbage(): void
+    {
+        $user = $this->user();
+        $block = $this->block($user, 'Spanish — Verbos');
+
+        $this->actingAs($user)
+            ->postJson('/revisions/capture', [
+                'time_block_key' => (string) $block->id,
+                'deck' => 'Spanish',
+                'schedule' => '1, 5',
+            ])
+            ->assertOk();
+
+        $topic = RevisionTopic::withoutGlobalScopes()
+            ->where('user_id', $user->id)
+            ->firstOrFail();
+        $this->assertSame([1, 5], $topic->ladder);
+
+        // Garbage schedule → 422, nothing captured.
+        $block2 = $this->block($user, 'Spanish — Sustantivos');
+        $this->actingAs($user)
+            ->postJson('/revisions/capture', [
+                'time_block_key' => (string) $block2->id,
+                'deck' => 'Spanish',
+                'schedule' => 'whenever',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('ok', false);
+
+        $this->assertSame(
+            1,
+            RevisionTopic::withoutGlobalScopes()->where('user_id', $user->id)->count()
+        );
+    }
+
+    public function test_ladder_can_be_changed_and_clamps_the_step(): void
+    {
+        $user = $this->user();
+        $today = CarbonImmutable::today('UTC');
+        $topic = $this->topic($user, [
+            'step_index' => 2, // step 3 of the standard ladder
+            'next_due_date' => $today->addDays(10)->toDateString(),
+        ]);
+
+        // Swap to a shorter 2-rung custom ladder: step clamps 2 → 1,
+        // and the queueable topic reschedules from today + ladder[1] (5d).
+        $this->actingAs($user)
+            ->from('/revisions')
+            ->post(route('revisions.ladder', $topic), ['schedule' => '1, 5'])
+            ->assertRedirect('/revisions');
+
+        $topic->refresh();
+        $this->assertSame([1, 5], $topic->ladder);
+        $this->assertSame(1, $topic->step_index);
+        $this->assertSame($today->addDays(5)->toDateString(), $topic->next_due_date->toDateString());
+        $this->assertSame(0, $topic->overdue_days);
+    }
+
+    public function test_intruder_cannot_change_another_users_ladder(): void
+    {
+        $owner = $this->user();
+        $intruder = $this->user(['email' => 'intruder@example.com']);
+        $topic = $this->topic($owner);
+
+        $this->actingAs($intruder)
+            ->post(route('revisions.ladder', $topic), ['schedule' => 'deep'])
+            ->assertNotFound();
+
+        $topic->refresh();
+        $this->assertSame([3, 7, 30], $topic->ladder);
+    }
+
+    public function test_deep_ladder_supports_four_steps_before_graduation(): void
+    {
+        $user = $this->user();
+        $topic = $this->topic($user, [
+            'ladder' => [3, 7, 30, 90],
+            'next_due_date' => CarbonImmutable::today('UTC')->toDateString(),
+        ]);
+
+        // Steps 1–3 stay active; the fourth "Got it" graduates.
+        foreach ([1, 2, 3] as $expectedStep) {
+            $this->actingAs($user)
+                ->post(route('revisions.review', $topic), ['rating' => 'got_it']);
+            $topic->refresh();
+            $this->assertSame($expectedStep, $topic->step_index);
+            $this->assertSame('active', $topic->status);
+        }
+
+        $this->actingAs($user)
+            ->post(route('revisions.review', $topic), ['rating' => 'got_it']);
+        $topic->refresh();
+        $this->assertSame('graduated', $topic->status);
+    }
+
+    // ------------------------------------------------------------------
     // Reviews (spec §4.1)
     // ------------------------------------------------------------------
 

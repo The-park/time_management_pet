@@ -105,6 +105,51 @@
         </section>
     @endif
 
+    {{-- Ladder management (spec §3): presets or custom day counts, per topic. --}}
+    @if (! $isGraduated)
+        <section class="chrono-panel rounded-2xl p-6 md:p-8 mb-6">
+            <h2 class="font-display text-sm uppercase tracking-[0.3em] text-slate-300 mb-2">Ladder</h2>
+            <p class="text-xs text-slate-500 mb-4">
+                How often this topic comes back. Current schedule:
+                <span class="text-slate-200">{{ implode(' → ', $ladder) }} days</span>.
+                Changing the ladder keeps this topic's step (clamped to the new ladder's length)
+                and reschedules the next review from today.
+            </p>
+
+            <div class="mb-4 flex flex-wrap gap-1.5">
+                @foreach (config('revision.presets', ['light' => [1, 3, 7], 'standard' => [3, 7, 30], 'deep' => [3, 7, 30, 90]]) as $presetKey => $presetDays)
+                    @php
+                        $isCurrentLadder = array_values($presetDays) === array_values($ladder);
+                    @endphp
+                    <form method="POST" action="{{ route('revisions.ladder', $topic) }}">
+                        @csrf
+                        <input type="hidden" name="schedule" value="{{ $presetKey }}">
+                        <button type="submit" title="Use the {{ $presetKey }} schedule"
+                                class="rounded-md border px-3 py-1.5 text-xs transition-colors {{ $isCurrentLadder ? 'border-[var(--chrono-orange)]/60 bg-[var(--chrono-orange)]/15 text-[var(--chrono-orange)]' : 'border-slate-700 hover:border-[var(--chrono-orange)]/60 hover:text-[var(--chrono-orange)] text-slate-300' }}">
+                            {{ ucfirst($presetKey) }} · {{ implode(' → ', $presetDays) }}d{{ $isCurrentLadder ? ' ✓' : '' }}
+                        </button>
+                    </form>
+                @endforeach
+            </div>
+
+            <form method="POST" action="{{ route('revisions.ladder', $topic) }}" class="flex flex-wrap items-end gap-2">
+                @csrf
+                <div>
+                    <label for="custom_ladder" class="block text-[0.65rem] uppercase tracking-wider text-slate-500 mb-1.5">
+                        Custom ladder (days, ascending)
+                    </label>
+                    <input id="custom_ladder" type="text" name="schedule" required maxlength="60"
+                           value="{{ implode(', ', $ladder) }}" placeholder="e.g. 1, 3, 7, 14, 30, 90"
+                           class="rounded-md border border-slate-700 bg-slate-950/60 px-2 py-1.5 text-xs text-slate-200 placeholder:text-slate-600 focus:border-[var(--chrono-orange)]/60 focus:outline-none">
+                </div>
+                <button type="submit"
+                        class="rounded-md border border-slate-700 hover:border-[var(--chrono-orange)]/60 hover:text-[var(--chrono-orange)] px-3 py-1.5 text-xs text-slate-300 transition-colors">
+                    Apply custom
+                </button>
+            </form>
+        </section>
+    @endif
+
     {{-- Lifecycle actions --}}
     <section class="chrono-panel rounded-2xl p-6 md:p-8 mb-6">
         <h2 class="font-display text-sm uppercase tracking-[0.3em] text-slate-300 mb-4">Manage</h2>

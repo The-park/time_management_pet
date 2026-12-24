@@ -150,6 +150,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/revisions/{revisionTopic}/pause', [RevisionController::class, 'pause'])->whereNumber('revisionTopic')->name('revisions.pause');
     Route::post('/revisions/{revisionTopic}/resume', [RevisionController::class, 'resume'])->whereNumber('revisionTopic')->name('revisions.resume');
     Route::post('/revisions/{revisionTopic}/relearn', [RevisionController::class, 'relearn'])->whereNumber('revisionTopic')->name('revisions.relearn');
+    Route::post('/revisions/{revisionTopic}/ladder', [RevisionController::class, 'updateLadder'])->whereNumber('revisionTopic')->name('revisions.ladder');
     Route::delete('/revisions/{revisionTopic}', [RevisionController::class, 'destroy'])->whereNumber('revisionTopic')->name('revisions.destroy');
 
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');

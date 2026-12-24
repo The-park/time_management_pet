@@ -83,6 +83,41 @@
         </p>
     </section>
 
+    {{-- Daily tasks completed on this day (TASKS_FEATURE_TRACKER.md T4).
+         Everything finished that calendar day renders together — check
+         tomorrow's logs and today's completions are right here. --}}
+    @if ($completedTasks->isNotEmpty())
+        <section class="chrono-panel rounded-2xl p-6 md:p-8 mb-6">
+            <div class="flex items-baseline justify-between gap-3 mb-4">
+                <h2 class="font-display text-sm uppercase tracking-[0.3em] text-slate-300">Tasks completed this day</h2>
+                <span class="text-xs text-emerald-300">{{ $completedTasks->count() }} {{ Str::plural('task', $completedTasks->count()) }}</span>
+            </div>
+            <ul class="space-y-2">
+                @foreach ($completedTasks as $task)
+                    <li class="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 flex items-start gap-3">
+                        <span class="text-emerald-300 shrink-0 mt-0.5" aria-hidden="true">✓</span>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm text-slate-200 break-words">{{ $task->title }}</p>
+                            @if ($task->description)
+                                <p class="text-xs text-slate-400 mt-0.5 break-words">{{ $task->description }}</p>
+                            @endif
+                            <div class="mt-1 flex flex-wrap items-center gap-2 text-[0.65rem]">
+                                @if ($task->completed_at)
+                                    <span class="text-slate-500">at {{ $task->completed_at->format('g:i A') }}</span>
+                                @endif
+                                @if ($task->rolled_from)
+                                    <span class="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-amber-300">
+                                        ↻ Rolled over from {{ $task->rolled_from->format('M j, Y') }}
+                                    </span>
+                                @endif
+                            </div>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
     {{-- Stat tiles --}}
     <section class="chrono-panel rounded-2xl p-6 md:p-8 mb-6">
         <h2 class="font-display text-sm uppercase tracking-[0.3em] text-slate-300 mb-4">Time breakdown</h2>

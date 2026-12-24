@@ -19,6 +19,7 @@ use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\RevisionController;
 use App\Http\Controllers\RuleController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TimeBlockSyncController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
@@ -152,6 +153,18 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/revisions/{revisionTopic}/relearn', [RevisionController::class, 'relearn'])->whereNumber('revisionTopic')->name('revisions.relearn');
     Route::post('/revisions/{revisionTopic}/ladder', [RevisionController::class, 'updateLadder'])->whereNumber('revisionTopic')->name('revisions.ladder');
     Route::delete('/revisions/{revisionTopic}', [RevisionController::class, 'destroy'])->whereNumber('revisionTopic')->name('revisions.destroy');
+
+    // Daily & Yearly to-do tasks (TASKS_FEATURE_TRACKER.md). Daily tasks
+    // roll over when missed; completed ones surface on that day's history
+    // report. Route-model binding is tenant-scoped by the model's global
+    // scope, so another user's task id 404s.
+    Route::get('/tasks', [TaskController::class, 'index'])->name('tasks.index');
+    Route::post('/tasks', [TaskController::class, 'store'])
+        ->middleware('throttle:120,1')
+        ->name('tasks.store');
+    Route::post('/tasks/{task}/complete', [TaskController::class, 'complete'])->whereNumber('task')->name('tasks.complete');
+    Route::post('/tasks/{task}/reopen', [TaskController::class, 'reopen'])->whereNumber('task')->name('tasks.reopen');
+    Route::delete('/tasks/{task}', [TaskController::class, 'destroy'])->whereNumber('task')->name('tasks.destroy');
 
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');

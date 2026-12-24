@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ActivityLabel;
+use App\Models\DailyTask;
 use App\Models\Goal;
 use App\Models\GoalLog;
 use App\Models\RevisionReview;
@@ -134,6 +135,9 @@ class BackupRestoreService
                 $payload['revision_topics'] ?? [],
                 $payload['revision_reviews'] ?? [],
             );
+            // Pre-v6 files simply carry no daily_tasks section; it defaults
+            // to empty and the task list stays untouched (TASKS_FEATURE_TRACKER.md T7).
+            $tasks = $this->restoreDailyTasks($user, $payload['daily_tasks'] ?? []);
             $profile = $this->restoreProfile($user, $payload['user'] ?? []);
 
             // Bump the sync revision so open browser tabs discard their
@@ -142,7 +146,7 @@ class BackupRestoreService
                 $user->increment('time_blocks_revision');
             }
 
-            return array_merge($labels, $blocks, $goals, $rules, $revisions, $profile);
+            return array_merge($labels, $blocks, $goals, $rules, $revisions, $tasks, $profile);
         });
     }
 
@@ -618,6 +622,94 @@ class BackupRestoreService
     private function revisionKey(?string $deck, string $title): string
     {
         return mb_strtolower(trim((string) $deck)).'|'.mb_strtolower(trim($title));
+    }
+
+    /**
+     * Recreate missing Daily / Yearly tasks (TASKS_FEATURE_TRACKER.md T7).
+     * Dedupe key: kind + case-insensitive title + due_date + year — the
+     * same task exported twice never lands twice, and a task the user
+     * already has on the server wins (it is never modified). Completion
+     * state and the rollover trail are restored verbatim so a rebuilt list
+     * keeps its history honest.
+     *
+     * @param  array<int,array<mixed,mixed>>  $tasks
+     * @return array{daily_tasks_created:int, daily_tasks_skipped:int}
+     */
+    private function restoreDailyTasks(User $user, array $tasks): array
+    {
+        $existing = DailyTask::withoutGlobalScopes()
+            ->where('user_id', $user->id)
+            ->get()
+            ->keyBy(fn (DailyTask $t) => $this->dailyTaskKey($t));
+
+        $created = 0;
+        $skipped = 0;
+
+        foreach ($tasks as $task) {
+            if (! is_array($task)) {
+                $skipped++;
+                continue;
+            }
+            $title = trim((string) ($task['title'] ?? ''));
+            if ($title === '') {
+                $skipped++;
+                continue;
+            }
+
+            $candidate = new DailyTask([
+                'kind' => in_array($task['kind'] ?? null, DailyTask::KINDS, true)
+                    ? $task['kind']
+                    : DailyTask::KIND_DAILY,
+                'title' => $title,
+                'due_date' => $this->parseDay($task['due_date'] ?? null),
+                'year' => isset($task['year']) ? (int) $task['year'] : null,
+            ]);
+            $key = $this->dailyTaskKey($candidate);
+
+            if ($existing->has($key)) {
+                $skipped++;
+                continue;
+            }
+
+            $status = in_array($task['status'] ?? null, DailyTask::STATUSES, true)
+                ? $task['status']
+                : DailyTask::STATUS_PENDING;
+
+            $new = DailyTask::create([
+                'user_id' => $user->id,
+                'kind' => $candidate->kind,
+                'title' => mb_substr($title, 0, 500),
+                'description' => is_string($task['description'] ?? null) && trim($task['description']) !== ''
+                    ? $task['description']
+                    : null,
+                'due_date' => $candidate->due_date,
+                'status' => $status,
+                'completed_at' => $status === DailyTask::STATUS_COMPLETED
+                    ? ($this->parseDateTime($task['completed_at'] ?? null) ?? Carbon::now())
+                    : null,
+                'rolled_from' => $this->parseDay($task['rolled_from'] ?? null),
+                'rollover_count' => min(65535, max(0, (int) ($task['rollover_count'] ?? 0))),
+                'year' => $candidate->year,
+            ]);
+            $this->preserveCreatedAt($new, $task['created_at'] ?? null);
+
+            $existing[$key] = $new;
+            $created++;
+        }
+
+        return ['daily_tasks_created' => $created, 'daily_tasks_skipped' => $skipped];
+    }
+
+    /**
+     * Dedupe key for tasks: kind + title + due date + year. Titles are
+     * encrypted at rest, so this runs on the decrypted model attributes.
+     */
+    private function dailyTaskKey(DailyTask $task): string
+    {
+        return $task->kind
+            .'|'.mb_strtolower(trim((string) $task->title))
+            .'|'.optional($task->due_date)->toDateString()
+            .'|'.(string) ($task->year ?? '');
     }
 
     /**

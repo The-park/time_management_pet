@@ -232,6 +232,9 @@ class BackupController extends Controller
         if ($summary['revision_topics_created'] > 0) {
             $parts[] = $summary['revision_topics_created'].' revision topic'.($summary['revision_topics_created'] === 1 ? '' : 's');
         }
+        if (($summary['daily_tasks_created'] ?? 0) > 0) {
+            $parts[] = $summary['daily_tasks_created'].' task'.($summary['daily_tasks_created'] === 1 ? '' : 's');
+        }
 
         if ($parts === []) {
             $note = 'Nothing was restored';

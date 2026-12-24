@@ -511,7 +511,7 @@
                         <div class="grid grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-[0.65rem] uppercase tracking-wider text-slate-500 mb-1.5" for="goal_complete_from">From</label>
-                                <input type="text" id="goal_complete_from" inputmode="numeric"
+                                <input type="text" id="goal_complete_from"
                                     placeholder="9:00 AM"
                                     data-time12 data-time12-hidden-id="goal_complete_from_value" data-time12-error-id="goal_complete_error"
                                     data-time12-label="Start" data-time12-example="9:00 AM"
@@ -520,7 +520,7 @@
                             </div>
                             <div>
                                 <label class="block text-[0.65rem] uppercase tracking-wider text-slate-500 mb-1.5" for="goal_complete_to">To</label>
-                                <input type="text" id="goal_complete_to" inputmode="numeric"
+                                <input type="text" id="goal_complete_to"
                                     placeholder="10:30 AM"
                                     data-time12 data-time12-hidden-id="goal_complete_to_value" data-time12-error-id="goal_complete_error"
                                     data-time12-label="End" data-time12-example="10:30 AM"
@@ -638,7 +638,7 @@
                 <label class="font-display uppercase tracking-[0.3em] text-slate-500" for="dashboard_end_time_display">
                     Edit end time
                 </label>
-                <input id="dashboard_end_time_display" type="text" inputmode="numeric"
+                <input id="dashboard_end_time_display" type="text"
                     placeholder="10:00 PM" value="{{ $endTimeDisplay }}"
                     data-time12
                     data-time12-hidden-id="dashboard_end_time_value"
@@ -1423,7 +1423,7 @@
             <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
                     <label class="block text-xs uppercase tracking-[0.2em] text-slate-400 mb-1" for="block_start_display">Start</label>
-                    <input id="block_start_display" type="text" inputmode="numeric" placeholder="9:00 AM"
+                    <input id="block_start_display" type="text" placeholder="9:00 AM"
                         data-time12
                         data-time12-hidden-id="block_start_value"
                         data-time12-error-id="block_start_error"
@@ -1436,7 +1436,7 @@
                 </div>
                 <div>
                     <label class="block text-xs uppercase tracking-[0.2em] text-slate-400 mb-1" for="block_end_display">End</label>
-                    <input id="block_end_display" type="text" inputmode="numeric" placeholder="10:00 AM"
+                    <input id="block_end_display" type="text" placeholder="10:00 AM"
                         data-time12
                         data-time12-hidden-id="block_end_value"
                         data-time12-error-id="block_end_error"

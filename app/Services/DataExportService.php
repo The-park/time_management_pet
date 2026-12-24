@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ActivityLabel;
+use App\Models\DailyTask;
 use App\Models\Goal;
 use App\Models\GoalLog;
 use App\Models\RevisionReview;
@@ -24,7 +25,8 @@ use Carbon\CarbonImmutable;
  */
 class DataExportService
 {
-    public const SCHEMA_VERSION = 5;
+    // v6: added `daily_tasks` (TASKS_FEATURE_TRACKER.md T7).
+    public const SCHEMA_VERSION = 6;
 
     /**
      * Build the export payload as a PHP array. JSON-encoding is left
@@ -33,7 +35,7 @@ class DataExportService
      *
      * @param  CarbonImmutable|null  $rangeStart  inclusive; null = signup date
      * @param  CarbonImmutable|null  $rangeEnd    inclusive; null = today end-of-day
-     * @return array{meta:array, user:array, time_blocks:array, goals:array, goal_logs:array, rules:array, activity_labels:array, revision_topics:array, revision_reviews:array}
+     * @return array{meta:array, user:array, time_blocks:array, goals:array, goal_logs:array, rules:array, activity_labels:array, revision_topics:array, revision_reviews:array, daily_tasks:array}
      */
     public function build(User $user, ?CarbonImmutable $rangeStart = null, ?CarbonImmutable $rangeEnd = null): array
     {
@@ -203,6 +205,32 @@ class DataExportService
                 ];
             })->all();
 
+        // Daily & Yearly to-do tasks (TASKS_FEATURE_TRACKER.md T7). Stateful
+        // like the revision ladder: the whole list is exported regardless of
+        // the block range — a half-restored task list is useless for disaster
+        // recovery, and yearly lists in particular span the full year.
+        $dailyTasks = DailyTask::withoutGlobalScopes()
+            ->where('user_id', $user->id)
+            ->orderBy('id')
+            ->get();
+
+        $dailyTasksOut = $dailyTasks->map(function (DailyTask $t) {
+            return [
+                'id'              => $t->id,
+                'kind'            => $t->kind,
+                // Encrypted in storage; auto-decrypted by the cast on read.
+                'title'           => (string) ($t->title ?? ''),
+                'description'     => (string) ($t->description ?? ''),
+                'due_date'        => optional($t->due_date)->toDateString(),
+                'status'          => $t->status,
+                'completed_at'    => optional($t->completed_at)->toIso8601String(),
+                'rolled_from'     => optional($t->rolled_from)->toDateString(),
+                'rollover_count'  => (int) $t->rollover_count,
+                'year'            => $t->year !== null ? (int) $t->year : null,
+                'created_at'      => optional($t->created_at)->toIso8601String(),
+            ];
+        })->all();
+
         return [
             'meta' => [
                 'schema_version' => self::SCHEMA_VERSION,
@@ -217,6 +245,7 @@ class DataExportService
                 'goal_logs_count' => count($goalLogsOut),
                 'revision_topics_count' => count($revisionTopicsOut),
                 'revision_reviews_count' => count($revisionReviewsOut),
+                'daily_tasks_count' => count($dailyTasksOut),
                 'is_complete'    => $rangeStart->lessThanOrEqualTo($signup),
             ],
             'user' => [
@@ -236,6 +265,7 @@ class DataExportService
             'activity_labels' => $labelsOut,
             'revision_topics' => $revisionTopicsOut,
             'revision_reviews' => $revisionReviewsOut,
+            'daily_tasks' => $dailyTasksOut,
         ];
     }
 

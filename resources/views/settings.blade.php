@@ -102,7 +102,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs uppercase tracking-[0.2em] text-slate-400 mb-1" for="end_of_day_time_display">End of day</label>
-                            <input id="end_of_day_time_display" type="text" inputmode="numeric" placeholder="10:00 PM"
+                            <input id="end_of_day_time_display" type="text" placeholder="10:00 PM"
                                 value="{{ $endTimeDisplay }}" required
                                 data-time12
                                 data-time12-hidden-id="end_of_day_time"
@@ -120,7 +120,7 @@
 
                         <div>
                             <label class="block text-xs uppercase tracking-[0.2em] text-slate-400 mb-1" for="wake_up_time_display">Wake-up</label>
-                            <input id="wake_up_time_display" type="text" inputmode="numeric" placeholder="7:00 AM"
+                            <input id="wake_up_time_display" type="text" placeholder="7:00 AM"
                                 value="{{ $wakeTimeDisplay }}" required
                                 data-time12
                                 data-time12-hidden-id="wake_up_time"

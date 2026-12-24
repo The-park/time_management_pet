@@ -1,18 +1,12 @@
 const MERIDIEM_TAIL = /[ap]\s*\.?\s*m\s*\.?\s*$/i;
 const TIME_PATTERN = /^(\d{1,2})(?:\s*[:.]\s*(\d{2}))?\s*([ap])\s*\.?\s*m\s*\.?$/i;
+// Digits-only time with meridiem — no colon at all ("930pm", "9pm").
+// Phone keyboards make the colon awkward to reach, so a separator-free
+// form is accepted: for 3-4 digits the LAST two are minutes ("930pm" →
+// 9:30 PM); for 1-2 digits it's the hour alone.
+const DIGIT_TIME_PATTERN = /^(\d{1,4})\s*([ap])\s*\.?\s*m\s*\.?$/i;
 
-export const parseTime12 = (value) => {
-    if (typeof value !== 'string') return null;
-    const trimmed = value.trim();
-    if (trimmed === '') return null;
-
-    const match = trimmed.match(TIME_PATTERN);
-    if (!match) return null;
-
-    let hours = Number(match[1]);
-    const minutes = match[2] !== undefined ? Number(match[2]) : 0;
-    const period = match[3].toLowerCase();
-
+const normalize = (hours, minutes, period) => {
     if (hours < 1 || hours > 12 || minutes < 0 || minutes > 59) return null;
 
     if (period === 'a') {
@@ -22,6 +16,33 @@ export const parseTime12 = (value) => {
     }
 
     return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+};
+
+export const parseTime12 = (value) => {
+    if (typeof value !== 'string') return null;
+    const trimmed = value.trim();
+    if (trimmed === '') return null;
+
+    const match = trimmed.match(TIME_PATTERN);
+    if (match) {
+        return normalize(
+            Number(match[1]),
+            match[2] !== undefined ? Number(match[2]) : 0,
+            match[3].toLowerCase(),
+        );
+    }
+
+    // Fallback: separator-free "930pm" / "9pm" (mobile keyboards).
+    const digits = trimmed.match(DIGIT_TIME_PATTERN);
+    if (digits) {
+        const d = digits[1];
+        if (d.length >= 3) {
+            return normalize(Number(d.slice(0, -2)), Number(d.slice(-2)), digits[2].toLowerCase());
+        }
+        return normalize(Number(d), 0, digits[2].toLowerCase());
+    }
+
+    return null;
 };
 
 export const hasMeridiem = (value) => MERIDIEM_TAIL.test(String(value ?? '').trim());
@@ -141,7 +162,18 @@ const bindInput = (display) => {
         });
     };
 
+    // Auto-colon: while the user types pure digits ("930"), fold the last
+    // two into a minutes group ("9:30") so the display settles into the
+    // canonical shape even on keyboards without an easy colon. Runs before
+    // validate() so the hidden 24h value updates in the same keystroke.
+    const autoColon = () => {
+        const v = display.value;
+        if (!/^\d{3,4}$/.test(v)) return;
+        display.value = `${v.slice(0, -2)}:${v.slice(-2)}`;
+    };
+
     display.addEventListener('input', () => {
+        autoColon();
         validate();
         refreshGroup();
     });

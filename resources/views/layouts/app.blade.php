@@ -289,6 +289,7 @@
                         <a href="{{ route('dashboard') }}" class="hover:text-[var(--chrono-blue)]">Dashboard</a>
                         @auth
                             <a href="{{ route('goals.index') }}" class="hover:text-[var(--chrono-blue)]">Goals</a>
+                            <a href="{{ route('tasks.index') }}" class="hover:text-[var(--chrono-blue)]">Tasks</a>
                             <a href="{{ route('revisions.index') }}" class="hover:text-[var(--chrono-blue)]">Revisions</a>
                             <a href="{{ route('labels.index') }}" class="hover:text-[var(--chrono-blue)]">Labels</a>
                             <a href="{{ route('history.index') }}" class="hover:text-[var(--chrono-blue)]">History</a>
@@ -356,6 +357,7 @@
                         <a href="{{ route('dashboard') }}" class="hover:text-slate-200">Dashboard</a>
                         @auth
                             <a href="{{ route('goals.index') }}" class="hover:text-slate-200">Goals</a>
+                            <a href="{{ route('tasks.index') }}" class="hover:text-slate-200">Tasks</a>
                             <a href="{{ route('history.index') }}" class="hover:text-slate-200">History</a>
                             <a href="{{ route('settings.show') }}" class="hover:text-slate-200">Settings</a>
                         @else

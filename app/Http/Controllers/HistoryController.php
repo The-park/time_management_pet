@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DailyTask;
 use App\Models\RevisionTopic;
 use App\Models\TimeBlock;
 use App\Services\SleepScheduleService;
@@ -147,6 +148,15 @@ class HistoryController extends Controller
                 ->distinct()
                 ->orderBy('deck')
                 ->pluck('deck'),
+            // Daily tasks completed on this day (TASKS_FEATURE_TRACKER.md
+            // T4) — two tasks finished the same day always show up together
+            // here, so reviewing a past day's logs includes what was done.
+            'completedTasks' => DailyTask::query()
+                ->daily()
+                ->where('status', DailyTask::STATUS_COMPLETED)
+                ->whereDate('completed_at', $target->toDateString())
+                ->orderBy('completed_at')
+                ->get(),
         ]);
     }
 

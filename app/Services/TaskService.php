@@ -83,8 +83,12 @@ class TaskService
     public function createYearly(User $user, string $title, ?string $description, int $year, ?CarbonImmutable $targetDate = null): DailyTask
     {
         if ($this->yearlyCount($user, $year) >= DailyTask::YEARLY_LIMIT) {
+            // Dedicated key (not 'title'): the Tasks page has TWO forms
+            // posting to the same endpoint, and a 'title' error would render
+            // under the daily form too — confusing. 'yearly_title' scopes
+            // the message to the yearly form only.
             throw ValidationException::withMessages([
-                'title' => $year.' is already full — yearly lists hold '.DailyTask::YEARLY_LIMIT.' necessary things. Complete or delete one first.',
+                'yearly_title' => $year.' is already full — yearly lists hold '.DailyTask::YEARLY_LIMIT.' necessary things. Complete or delete one first.',
             ]);
         }
 

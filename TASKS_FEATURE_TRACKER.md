@@ -71,6 +71,23 @@ _Last updated: 24-Dec-2026._
 - [ ] Manual smoke: /tasks add → complete → next-day rollover badge →
       history day section → backup email contains `daily_tasks`.
 
+## Code audit log (24-Dec-2026, post-feature full-codebase review)
+
+Static audit performed after the feature commit (no PHP/Node runtime on
+this PC, so: cross-reference scripts + manual review). Findings & fixes:
+
+| # | Finding | Severity | Resolution |
+|---|---------|----------|------------|
+| A1 | Yearly-cap error used the shared `title` key → the "list is full" message rendered under BOTH the daily and yearly forms (same POST endpoint, two forms) | Low (UX) | **FIXED**: error now uses a dedicated `yearly_title` key (`TaskService::createYearly`), yearly form renders `@error('yearly_title')`, test asserts the new key |
+| A2 | `route('user-password.update')` in `profile/index.blade.php` looked undefined | False alarm | No fix needed: Fortify `Features::updatePasswords()` (enabled in `config/fortify.php`) registers that exact route name |
+| A3 | `admin.*` route names "missing" from views | False alarm | Defined via the `->name('admin.')` route-group prefix in `routes/web.php` |
+| A4 | `route('token')` in reset-password view "missing" | False alarm | It's `$request->route('token')` — a route PARAMETER, not a route name |
+| A5 | Routes ↔ controller methods, service `use` refs, `@include` targets, view files | — | All verified OK by cross-reference script |
+| A6 | Revision-ladder merge state on this branch (base = origin/main #70) | — | Verified intact: comparator fix, `sortDueTopics` wiring, `whereDate` test fixes all present |
+| A7 | Admin day view vs new `history.day` `$completedTasks` variable | — | No coupling: `admin/users/day.blade.php` extends `layouts.admin`, not `history.day` |
+| A8 | Backup mail pipeline with the new `daily_tasks` section | — | `UserDataBackupMail` uses `build()`/`toJson()` generically — new section flows through automatically; `DataExportLog` only tracks blocks/goals counts, unaffected |
+| A9 | `time12.js` digits-only parser edge cases | — | Verified: "0090pm"→null, "1230am"→12:30 AM, "9pm"→9:00 PM, "930pm"→9:30 PM |
+
 ## Candidates for later (NOT committed — do not build without asking)
 
 - Dashboard card showing today's open/rolled tasks.

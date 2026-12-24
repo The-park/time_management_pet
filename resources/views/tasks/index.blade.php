@@ -212,6 +212,9 @@
                     @error('title')
                         <p class="text-xs text-rose-400" aria-live="polite">{{ $message }}</p>
                     @enderror
+                    @error('yearly_title')
+                        <p class="text-xs text-rose-400" aria-live="polite">{{ $message }}</p>
+                    @enderror
                     <div class="flex justify-end">
                         <button type="submit"
                             class="inline-flex items-center gap-2 rounded-md border border-emerald-500/50 hover:bg-emerald-500/15 text-emerald-300 font-semibold px-4 py-2 text-sm transition-colors">

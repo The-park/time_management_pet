@@ -219,10 +219,11 @@ class TaskFeatureTest extends TestCase
 
         $this->assertSame(DailyTask::YEARLY_LIMIT, DailyTask::query()->yearly()->count());
 
-        // The 11th is rejected with a friendly error.
+        // The 11th is rejected with a friendly error scoped to the yearly
+        // form (a shared 'title' key would also light up the daily form).
         $this->actingAs($user)
             ->post('/tasks', ['kind' => 'yearly', 'year' => $year, 'title' => 'One too many'])
-            ->assertSessionHasErrors('title');
+            ->assertSessionHasErrors('yearly_title');
 
         $this->assertSame(DailyTask::YEARLY_LIMIT, DailyTask::query()->yearly()->count());
     }

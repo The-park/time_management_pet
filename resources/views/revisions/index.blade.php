@@ -7,9 +7,9 @@
         <h1 class="font-display text-3xl tracking-[0.3em] uppercase">Revision Ladder</h1>
         <p class="mt-2 max-w-2xl text-sm text-slate-400">
             Spaced-repetition review for everything you study. Topics are captured from your
-            daily logs with the <span class="text-slate-200">📚 Revision</span> button — then
-            reviewed on schedule: 3 days, a week, a month. Miss a day? Nothing is lost; the
-            topic simply stays due.
+            daily logs with the <span class="text-slate-200">📚 Revision</span> button — pick a
+            schedule at capture time (Light 1→3→7d, Standard 3→7→30d, Deep 3→7→30→90d, or fully
+            custom per topic). Miss a day? Nothing is lost; the topic simply stays due.
         </p>
     </div>
 
@@ -106,7 +106,10 @@
                                         <td class="py-3 pr-4">
                                             <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[0.65rem] uppercase tracking-wider {{ $badgeClass }}">{{ $badgeText }}</span>
                                         </td>
-                                        <td class="py-3 pr-4 font-digital text-slate-300">{{ $currentStep }}/{{ $totalSteps }}</td>
+                                        <td class="py-3 pr-4 font-digital text-slate-300">
+                                            {{ $currentStep }}/{{ $totalSteps }}
+                                            <div class="mt-0.5 text-[0.6rem] text-slate-500">{{ implode(' → ', $ladder) }}d</div>
+                                        </td>
                                         <td class="py-3 pr-4 text-slate-300">
                                             @if ($topic->status === 'graduated')
                                                 <span class="text-slate-500">mastered {{ $topic->graduated_at?->format('M j, Y') }}</span>

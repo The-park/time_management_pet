@@ -81,7 +81,26 @@ class RevisionController extends Controller
         $data = $request->validate([
             'time_block_key' => ['required', 'string', 'max:190'],
             'deck' => ['required', 'string', 'max:120'],
+            'schedule' => ['nullable', 'string', 'max:60'],
         ]);
+
+        // Schedule choice (spec §3 ladder presets): a preset key or a custom
+        // day list. Empty → configured default; garbage → rejected.
+        $scheduleInput = trim((string) ($data['schedule'] ?? ''));
+        $ladder = $scheduleInput === '' ? null : $this->scheduler->parseScheduleInput($scheduleInput);
+
+        if ($scheduleInput !== '' && $ladder === null) {
+            $presets = implode(', ', array_keys($this->scheduler->presets()));
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => "Unknown schedule — use a preset ({$presets}) or day numbers like 3, 7, 30, 90.",
+                ], 422);
+            }
+
+            return back()->with('toast', 'Unknown schedule — use a preset or numbers like 3, 7, 30, 90.');
+        }
 
         $deck = trim($data['deck']);
         $block = $this->scheduler->resolveBlock($user, $data['time_block_key']);
@@ -113,7 +132,7 @@ class RevisionController extends Controller
             return back()->with('toast', "Already in {$deck}.");
         }
 
-        $topic = $this->scheduler->capture($user, $block, $deck);
+        $topic = $this->scheduler->capture($user, $block, $deck, $ladder);
         $firstInterval = $this->scheduler->normalizeLadder($topic->ladder)[0];
         $message = "Added '{$topic->title}' to {$deck} — first review in {$firstInterval} days.";
 
@@ -243,6 +262,34 @@ class RevisionController extends Controller
         $this->scheduler->resume($revisionTopic);
 
         return back()->with('toast', "'{$revisionTopic->title}' resumed — back in the queue.");
+    }
+
+    /**
+     * Swap a topic's ladder (spec §3 presets + custom day counts). The step
+     * is kept (clamped to the new ladder) and queueable topics are
+     * rescheduled from today — the service owns the math.
+     */
+    public function updateLadder(Request $request, RevisionTopic $revisionTopic)
+    {
+        $data = $request->validate([
+            'schedule' => ['required', 'string', 'max:60'],
+        ]);
+
+        $ladder = $this->scheduler->parseScheduleInput($data['schedule']);
+
+        if ($ladder === null) {
+            return back()->withInput()->with('toast',
+                'Unknown schedule — use a preset or numbers like 3, 7, 30, 90.');
+        }
+
+        $this->scheduler->applyLadder(
+            $revisionTopic,
+            $ladder,
+            $this->scheduler->today($request->user()),
+        );
+
+        return back()->with('toast',
+            "Schedule set to ".implode(' → ', $ladder).' day'.(count($ladder) === 1 ? '' : 's').'.');
     }
 
     /** Rule 3 action: fresh start at step 0, history preserved. */

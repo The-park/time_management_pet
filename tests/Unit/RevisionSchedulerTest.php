@@ -30,6 +30,35 @@ test('ladder falls back to the configured default when unusable', function () {
     expect($service->defaultLadder())->toBe([3, 7, 30]);
 });
 
+test('schedule input parses preset keys and custom day lists', function () {
+    $service = app(RevisionSchedulerService::class);
+
+    // Preset keys resolve to the configured preset ladders (config/revision.php).
+    expect($service->parseScheduleInput('standard'))->toBe([3, 7, 30]);
+    expect($service->parseScheduleInput('light'))->toBe([1, 3, 7]);
+    expect($service->parseScheduleInput('deep'))->toBe([3, 7, 30, 90]);
+
+    // Custom lists: separators normalized, sorted, deduped.
+    expect($service->parseScheduleInput('  30, 3, 7  '))->toBe([3, 7, 30]);
+    expect($service->parseScheduleInput('1/5 14'))->toBe([1, 5, 14]);
+    expect($service->parseScheduleInput('5'))->toBe([5]);
+
+    // Empty input → configured default ladder.
+    expect($service->parseScheduleInput(''))->toBe($service->defaultLadder());
+    expect($service->parseScheduleInput(null))->toBe($service->defaultLadder());
+});
+
+test('schedule input rejects garbage instead of silently defaulting', function () {
+    $service = app(RevisionSchedulerService::class);
+
+    expect($service->parseScheduleInput('whenever'))->toBeNull();
+    expect($service->parseScheduleInput('3, banana'))->toBeNull();
+    expect($service->parseScheduleInput('-3'))->toBeNull();
+
+    // Repeated separators are tolerated, not rejected: "3,,7" → [3, 7].
+    expect($service->parseScheduleInput('3,,7'))->toBe([3, 7]);
+});
+
 test('got it advances one step and schedules the next interval', function () use ($today) {
     $service = app(RevisionSchedulerService::class);
     // Step 0 → 1: due today + ladder[1] (7 days). Matches spec §5 day-3 case.

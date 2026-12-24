@@ -16,11 +16,22 @@
 --}}
 @php
     $revisionDecks = $decks ?? collect();
+    // Schedule presets (spec §3): picked per capture; the topic stores its
+    // own ladder copy so config changes never rewrite existing schedules.
+    $revisionPresets = config('revision.presets', [
+        'light' => [1, 3, 7],
+        'standard' => [3, 7, 30],
+        'deep' => [3, 7, 30, 90],
+    ]);
+    $defaultSchedule = array_key_exists('standard', $revisionPresets)
+        ? 'standard'
+        : (string) array_key_first($revisionPresets);
 @endphp
 {{-- Blade's {{ }} already HTML-escapes; a second e() would double-escape
      external-id keys containing & or quotes and break server resolution. --}}
 <div class="relative inline-block" data-revision-capture
-     data-block-key="{{ (string) $blockKey }}">
+     data-block-key="{{ (string) $blockKey }}"
+     data-schedule="{{ $defaultSchedule }}">
     <button type="button" data-revision-toggle
             title="Add this study block to your revision ladder"
             aria-label="Add to revision"
@@ -29,7 +40,18 @@
     </button>
 
     <div data-revision-popover
-         class="hidden absolute right-0 z-40 mt-1 w-60 rounded-xl border border-slate-700 bg-slate-900 p-2.5 shadow-2xl">
+         class="hidden absolute right-0 z-40 mt-1 w-64 rounded-xl border border-slate-700 bg-slate-900 p-2.5 shadow-2xl">
+        <p class="px-1 pb-1.5 text-[0.6rem] uppercase tracking-wider text-slate-500">Schedule</p>
+        <div class="mb-2.5 flex flex-wrap gap-1">
+            @foreach ($revisionPresets as $scheduleKey => $scheduleDays)
+                <button type="button" data-revision-schedule="{{ $scheduleKey }}"
+                        title="Review after {{ implode(', then after ', $scheduleDays) }} days"
+                        class="rounded-full border px-2 py-0.5 text-[0.7rem] transition-colors {{ $scheduleKey === $defaultSchedule ? 'border-[var(--chrono-orange)]/60 bg-[var(--chrono-orange)]/15 text-[var(--chrono-orange)]' : 'border-slate-700 text-slate-400 hover:text-slate-200' }}">
+                    {{ ucfirst($scheduleKey) }} · {{ implode('→', $scheduleDays) }}d
+                </button>
+            @endforeach
+        </div>
+
         <p class="px-1 pb-1.5 text-[0.6rem] uppercase tracking-wider text-slate-500">Add to deck</p>
 
         @if ($revisionDecks->isNotEmpty())
@@ -88,6 +110,7 @@
                     const res = await window.axios.post(captureUrl, {
                         time_block_key: key,
                         deck: deck,
+                        schedule: wrap.dataset.schedule || '',
                     }, {
                         headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf() },
                     });
@@ -150,6 +173,24 @@
                 if (chip) {
                     const wrap = chip.closest('[data-revision-capture]');
                     if (wrap) capture(wrap, chip.dataset.revisionDeck);
+                    return;
+                }
+
+                // Schedule preset chip: remember the choice on the wrapper;
+                // the next deck-chip click captures with this ladder.
+                const scheduleChip = e.target.closest('[data-revision-schedule]');
+                if (scheduleChip) {
+                    const wrap = scheduleChip.closest('[data-revision-capture]');
+                    if (!wrap) return;
+                    wrap.dataset.schedule = scheduleChip.dataset.revisionSchedule;
+                    wrap.querySelectorAll('[data-revision-schedule]').forEach((chip) => {
+                        const active = chip === scheduleChip;
+                        chip.classList.toggle('border-[var(--chrono-orange)]/60', active);
+                        chip.classList.toggle('bg-[var(--chrono-orange)]/15', active);
+                        chip.classList.toggle('text-[var(--chrono-orange)]', active);
+                        chip.classList.toggle('border-slate-700', !active);
+                        chip.classList.toggle('text-slate-400', !active);
+                    });
                     return;
                 }
 

@@ -264,7 +264,10 @@ class TaskFeatureTest extends TestCase
         $this->assertSame(2, $summary['daily_tasks_skipped']);
 
         // A rebuilt account with the same email gets the tasks back.
-        $rebuilt = $this->user(['email' => $user->email]);
+        // The original must go first — users.email has a UNIQUE index.
+        $rebuiltEmail = $user->email;
+        $user->delete();
+        $rebuilt = $this->user(['email' => $rebuiltEmail]);
         $summary = app(BackupRestoreService::class)->restore($rebuilt, $payload);
         $this->assertSame(2, $summary['daily_tasks_created']);
         $this->assertSame(
@@ -285,7 +288,10 @@ class TaskFeatureTest extends TestCase
     {
         $owner = $this->user();
         $intruder = $this->user();
-        $task = $this->task($owner);
+        // Unique canary title — the helper default matches the add-form's
+        // placeholder text ("e.g. Finish CEH M05 lab"), which renders on
+        // EVERY tasks page and would make assertDontSee fail falsely.
+        $task = $this->task($owner, ['title' => 'Tenant canary task never shown']);
 
         // Route-model binding is scoped by BelongsToUser → 404.
         $this->actingAs($intruder)
@@ -296,7 +302,7 @@ class TaskFeatureTest extends TestCase
         $this->actingAs($intruder)
             ->get('/tasks')
             ->assertOk()
-            ->assertDontSee('Finish CEH M05 lab');
+            ->assertDontSee('Tenant canary task never shown');
 
         $this->assertSame(DailyTask::STATUS_PENDING, $task->refresh()->status);
     }

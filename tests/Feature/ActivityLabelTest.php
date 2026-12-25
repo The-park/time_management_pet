@@ -227,7 +227,9 @@ class ActivityLabelTest extends TestCase
 
         $payload = app(DataExportService::class)->build($user);
 
-        $this->assertSame(5, $payload['meta']['schema_version']);
+        // Assert against the constant, not a hardcoded number, so future
+        // schema bumps don't break this test (was 5 before daily_tasks v6).
+        $this->assertSame(DataExportService::SCHEMA_VERSION, $payload['meta']['schema_version']);
         $this->assertSame(1, $payload['meta']['activity_labels_count']);
         $this->assertSame('Study', $payload['activity_labels'][0]['name']);
         $this->assertSame('life', $payload['activity_labels'][0]['focus_area']);

@@ -797,7 +797,7 @@ class BackupRestoreService
         return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $value) ? $value : null;
     }
 
-    private function preserveCreatedAt(Goal|ActivityLabel|GoalLog|RevisionTopic $model, mixed $createdAt): void
+    private function preserveCreatedAt(Goal|ActivityLabel|GoalLog|RevisionTopic|DailyTask $model, mixed $createdAt): void
     {
         $parsed = $this->parseDateTime($createdAt);
         if ($parsed !== null) {

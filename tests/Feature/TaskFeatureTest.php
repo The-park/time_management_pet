@@ -264,9 +264,12 @@ class TaskFeatureTest extends TestCase
         $this->assertSame(2, $summary['daily_tasks_skipped']);
 
         // A rebuilt account with the same email gets the tasks back.
-        // The original must go first — users.email has a UNIQUE index.
+        // The original must go first — users.email has a UNIQUE index, and
+        // User uses SoftDeletes, so plain delete() would only stamp
+        // deleted_at and keep the email occupied. forceDelete() removes
+        // the row (cascading its tasks, which we're done asserting on).
         $rebuiltEmail = $user->email;
-        $user->delete();
+        $user->forceDelete();
         $rebuilt = $this->user(['email' => $rebuiltEmail]);
         $summary = app(BackupRestoreService::class)->restore($rebuilt, $payload);
         $this->assertSame(2, $summary['daily_tasks_created']);

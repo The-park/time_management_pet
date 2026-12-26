@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Time Management Pet'),
+    'name' => env('APP_NAME', 'DayBook'),
 
     /*
     |--------------------------------------------------------------------------

@@ -4,7 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-        <title>@hasSection('page_title')@yield('page_title') · @endif{{ config('app.name', 'Time Management Pet') }}</title>
+        <title>@hasSection('page_title')@yield('page_title') · @endif{{ config('app.name', 'DayBook') }}</title>
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @livewireStyles
         <script>
@@ -265,9 +265,9 @@
             @if ($isLanding)
                 <header class="landing-nav">
                     <div class="landing-nav-inner">
-                        <a href="{{ route('dashboard') }}" class="landing-brand" aria-label="Time Management Pet home">
-                            <span class="landing-brand-icon" aria-hidden="true">T</span>
-                            <span>Time Management Pet</span>
+                        <a href="{{ route('dashboard') }}" class="landing-brand" aria-label="DayBook home">
+                            <span class="landing-brand-icon" aria-hidden="true">D</span>
+                            <span>DayBook</span>
                         </a>
                         <nav class="landing-nav-links" aria-label="Main navigation">
                             <a href="#product">Product</a>
@@ -282,8 +282,8 @@
             <header class="sticky top-0 z-40 app-header backdrop-blur-xl">
                 <div class="app-nav-inner flex flex-wrap items-center justify-between">
                     <div class="flex items-center gap-3">
-                        <div class="app-brand-icon" aria-hidden="true">T</div>
-                        <a href="{{ route('dashboard') }}" class="app-brand">Time Management Pet</a>
+                        <div class="app-brand-icon" aria-hidden="true">D</div>
+                        <a href="{{ route('dashboard') }}" class="app-brand">DayBook</a>
                     </div>
                     <nav class="app-nav-links flex flex-wrap items-center justify-end">
                         <a href="{{ route('dashboard') }}" class="hover:text-[var(--chrono-blue)]">Dashboard</a>
@@ -349,7 +349,7 @@
             <footer class="{{ $isLanding ? 'landing-footer' : 'app-footer' }}">
                 <div class="mx-auto max-w-6xl px-6 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-500">
                     <div class="flex items-center gap-2">
-                        <span class="font-display tracking-[0.2em] text-slate-300">Time Management Pet</span>
+                        <span class="font-display tracking-[0.2em] text-slate-300">DayBook</span>
                         <span class="text-slate-700">·</span>
                         <span>© {{ date('Y') }}</span>
                     </div>

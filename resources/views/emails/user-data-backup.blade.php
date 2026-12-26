@@ -16,7 +16,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="x-apple-disable-message-reformatting">
-    <title>Your Time Management Pet data backup</title>
+    <title>Your DayBook data backup</title>
 
     <style>
         /* Progressive enhancement only — clients that strip <style>
@@ -53,7 +53,7 @@
 
     {{-- Hidden preheader (preview text shown in the inbox list) --}}
     <div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#f4f5f7;opacity:0;">
-        Your Time Management Pet data is attached as a JSON file. Range: {{ $rangeStart ?: '—' }} to {{ $rangeEnd ?: '—' }}.
+        Your DayBook data is attached as a JSON file. Range: {{ $rangeStart ?: '—' }} to {{ $rangeEnd ?: '—' }}.
     </div>
 
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f4f5f7;padding:32px 16px;">
@@ -88,7 +88,7 @@
                                                 <circle cx="16" cy="18" r="1.6" fill="#00e0ff"/>
                                             </svg>
                                         </span>
-                                        <span style="display:inline-block;color:#f1f5f9;font-size:13px;letter-spacing:3px;text-transform:uppercase;font-weight:700;vertical-align:middle;">Time Management Pet</span>
+                                        <span style="display:inline-block;color:#f1f5f9;font-size:13px;letter-spacing:3px;text-transform:uppercase;font-weight:700;vertical-align:middle;">DayBook</span>
                                     </td>
                                     <td align="right" style="vertical-align:middle;">
                                         <span style="display:inline-block;background:rgba(0,224,255,0.12);color:#67e8f9;font-size:10px;letter-spacing:2px;text-transform:uppercase;font-weight:700;padding:5px 10px;border-radius:999px;border:1px solid rgba(0,224,255,0.3);">
@@ -110,7 +110,7 @@
                                 Hi {{ $user->name ?? 'there' }},
                             </p>
                             <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#334155;">
-                                Your time blocks, goals, and rules from <strong>Time Management Pet</strong> are attached as a JSON
+                                Your time blocks, goals, and rules from <strong>DayBook</strong> are attached as a JSON
                                 file. Open it in any text editor, import it back into the app later, or hand it to a script
                                 of your own — the schema is stable and documented (<code style="background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:13px;">schema_version: 4</code>).
                             </p>
@@ -243,7 +243,7 @@
                     <tr>
                         <td align="center" style="padding:0 16px;">
                             <p style="margin:0;font-size:11px;line-height:1.6;color:#94a3b8;">
-                                © {{ date('Y') }} Time Management Pet · Sent from
+                                © {{ date('Y') }} DayBook · Sent from
                                 <a href="{{ config('app.url') }}" style="color:#94a3b8;text-decoration:underline;">{{ str_replace(['https://','http://'], '', config('app.url')) }}</a>
                             </p>
                         </td>

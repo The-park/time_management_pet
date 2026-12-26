@@ -16,9 +16,9 @@ class DemoUserSeeder extends Seeder
     public function run(): void
     {
         $user = User::updateOrCreate(
-            ['email' => 'demo@chronolog.test'],
+            ['email' => 'demo@daybook.test'],
             [
-                'name' => 'Time Management Pet · Demo',
+                'name' => 'DayBook · Demo',
                 'password' => 'password1234',
                 'timezone' => 'UTC',
                 'end_of_day_time' => '22:00',

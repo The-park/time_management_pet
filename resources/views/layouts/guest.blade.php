@@ -3,15 +3,15 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>@hasSection('page_title')@yield('page_title') · @endif{{ config('app.name', 'Time Management Pet') }}</title>
+        <title>@hasSection('page_title')@yield('page_title') · @endif{{ config('app.name', 'DayBook') }}</title>
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="app-shell guest-shell">
         {{-- Clean, accessible authentication layout. --}}
         <div class="guest-main">
             <a href="/" class="guest-brand">
-                <span class="app-brand-icon" aria-hidden="true">T</span>
-                <span>Time Management Pet</span>
+                <span class="app-brand-icon" aria-hidden="true">D</span>
+                <span>DayBook</span>
             </a>
             <div class="guest-card">
                 @yield('content')

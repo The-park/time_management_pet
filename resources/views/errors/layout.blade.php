@@ -7,7 +7,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>@yield('title') · {{ config('app.name', 'Time Management Pet') }}</title>
+        <title>@yield('title') · {{ config('app.name', 'DayBook') }}</title>
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="scanlines min-h-screen bg-[var(--chrono-bg)] text-slate-100">
@@ -18,7 +18,7 @@
             <div class="mx-auto max-w-6xl px-6 py-4 flex items-center justify-between">
                 <a href="{{ url('/') }}" class="flex items-center gap-3 hover:text-[var(--chrono-blue)] transition-colors">
                     <span class="h-3 w-3 rounded-full bg-[var(--chrono-blue)] shadow-[0_0_12px_var(--chrono-blue)]"></span>
-                    <span class="font-display text-lg tracking-[0.2em]">Time Management Pet</span>
+                    <span class="font-display text-lg tracking-[0.2em]">DayBook</span>
                 </a>
                 <nav class="text-sm uppercase tracking-[0.2em] flex items-center gap-6">
                     @auth

@@ -3,16 +3,16 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{{ config('app.name', 'Time Management Pet') }} · Admin</title>
+        <title>{{ config('app.name', 'DayBook') }} · Admin</title>
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="app-shell guest-shell admin-guest-shell">
         <div class="guest-main">
             <div class="guest-brand">
-                <span class="app-brand-icon" aria-hidden="true">T</span>
+                <span class="app-brand-icon" aria-hidden="true">D</span>
                 <div>
                     <div>Admin Console</div>
-                    <small>Time Management Pet</small>
+                    <small>DayBook</small>
                 </div>
             </div>
 

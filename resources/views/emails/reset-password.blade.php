@@ -10,7 +10,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="x-apple-disable-message-reformatting">
-    <title>Reset your password — Time Management Pet</title>
+    <title>Reset your password — DayBook</title>
 
     <style>
         @media (prefers-reduced-motion: no-preference) {
@@ -50,7 +50,7 @@
 <body style="margin:0;padding:0;background-color:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;-webkit-font-smoothing:antialiased;">
 
     <div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#f4f5f7;opacity:0;">
-        Reset your Time Management Pet password — link expires in 60 minutes.
+        Reset your DayBook password — link expires in 60 minutes.
     </div>
 
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f4f5f7;padding:32px 16px;">
@@ -79,7 +79,7 @@
                                                 <circle cx="16" cy="18" r="1.6" fill="#00e0ff"/>
                                             </svg>
                                         </span>
-                                        <span style="display:inline-block;color:#f1f5f9;font-size:13px;letter-spacing:3px;text-transform:uppercase;font-weight:700;vertical-align:middle;">Time Management Pet</span>
+                                        <span style="display:inline-block;color:#f1f5f9;font-size:13px;letter-spacing:3px;text-transform:uppercase;font-weight:700;vertical-align:middle;">DayBook</span>
                                     </td>
                                 </tr>
                             </table>
@@ -99,7 +99,7 @@
                                 Hi {{ $user?->name ?? 'there' }},
                             </p>
                             <p style="margin:0 0 28px;font-size:15px;line-height:1.6;color:#334155;">
-                                We received a request to reset the password for your Time Management Pet account ({{ $user?->email ?? 'this address' }}). Click the button below to set a new one. The link expires in 60 minutes.
+                                We received a request to reset the password for your DayBook account ({{ $user?->email ?? 'this address' }}). Click the button below to set a new one. The link expires in 60 minutes.
                             </p>
 
                             <table role="presentation" cellpadding="0" cellspacing="0" border="0">
@@ -141,7 +141,7 @@
                     <tr>
                         <td align="center" style="padding:0 16px;">
                             <p style="margin:0;font-size:11px;line-height:1.6;color:#94a3b8;">
-                                © {{ date('Y') }} Time Management Pet · Sent from <a href="{{ config('app.url') }}" style="color:#94a3b8;text-decoration:underline;">{{ str_replace(['https://','http://'], '', config('app.url')) }}</a>
+                                © {{ date('Y') }} DayBook · Sent from <a href="{{ config('app.url') }}" style="color:#94a3b8;text-decoration:underline;">{{ str_replace(['https://','http://'], '', config('app.url')) }}</a>
                             </p>
                         </td>
                     </tr>

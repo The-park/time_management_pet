@@ -14,7 +14,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="x-apple-disable-message-reformatting">
-    <title>Verify your email — Time Management Pet</title>
+    <title>Verify your email — DayBook</title>
 
     <style>
         /* Animations applied as progressive enhancement — clients that strip
@@ -57,7 +57,7 @@
 
     {{-- Hidden preheader (preview shown by Gmail/Outlook in the inbox list) --}}
     <div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#f4f5f7;opacity:0;">
-        Confirm your email so we can finish setting up your Time Management Pet account.
+        Confirm your email so we can finish setting up your DayBook account.
     </div>
 
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f4f5f7;padding:32px 16px;">
@@ -93,7 +93,7 @@
                                                 <circle cx="16" cy="18" r="1.6" fill="#00e0ff"/>
                                             </svg>
                                         </span>
-                                        <span style="display:inline-block;color:#f1f5f9;font-size:13px;letter-spacing:3px;text-transform:uppercase;font-weight:700;vertical-align:middle;">Time Management Pet</span>
+                                        <span style="display:inline-block;color:#f1f5f9;font-size:13px;letter-spacing:3px;text-transform:uppercase;font-weight:700;vertical-align:middle;">DayBook</span>
                                     </td>
                                 </tr>
                             </table>
@@ -110,7 +110,7 @@
                                 Hi {{ $user?->name ?? 'there' }},
                             </p>
                             <p style="margin:0 0 28px;font-size:15px;line-height:1.6;color:#334155;">
-                                Welcome to Time Management Pet. Please confirm this is your email address so you can start logging time blocks, tracking goals, and seeing your daily efficiency. The link expires in 60 minutes.
+                                Welcome to DayBook. Please confirm this is your email address so you can start logging time blocks, tracking goals, and seeing your daily efficiency. The link expires in 60 minutes.
                             </p>
 
                             {{-- CTA button --}}
@@ -139,7 +139,7 @@
                         <td style="padding:24px 36px 36px;">
                             <hr style="border:none;border-top:1px solid #e2e8f0;margin:0 0 18px;">
                             <p style="margin:0;font-size:12px;line-height:1.6;color:#94a3b8;">
-                                Didn't sign up for Time Management Pet? You can safely ignore this email — your address won't be added to anything.
+                                Didn't sign up for DayBook? You can safely ignore this email — your address won't be added to anything.
                             </p>
                         </td>
                     </tr>
@@ -150,7 +150,7 @@
                     <tr>
                         <td align="center" style="padding:0 16px;">
                             <p style="margin:0;font-size:11px;line-height:1.6;color:#94a3b8;">
-                                © {{ date('Y') }} Time Management Pet · Sent from <a href="{{ config('app.url') }}" style="color:#94a3b8;text-decoration:underline;">{{ str_replace(['https://','http://'], '', config('app.url')) }}</a>
+                                © {{ date('Y') }} DayBook · Sent from <a href="{{ config('app.url') }}" style="color:#94a3b8;text-decoration:underline;">{{ str_replace(['https://','http://'], '', config('app.url')) }}</a>
                             </p>
                         </td>
                     </tr>

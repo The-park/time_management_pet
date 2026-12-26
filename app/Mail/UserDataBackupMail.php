@@ -68,7 +68,7 @@ class UserDataBackupMail extends Mailable
 
     public function envelope(): Envelope
     {
-        $appName = config('app.name', 'Time Management Pet');
+        $appName = config('app.name', 'DayBook');
         return new Envelope(
             subject: "Your {$appName} data backup",
             tags: ['user-data-backup'],

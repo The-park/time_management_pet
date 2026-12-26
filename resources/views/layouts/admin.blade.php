@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>@hasSection('page_title')@yield('page_title') · @endif{{ config('app.name', 'Time Management Pet') }} · Admin</title>
+        <title>@hasSection('page_title')@yield('page_title') · @endif{{ config('app.name', 'DayBook') }} · Admin</title>
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="app-shell admin-shell">
@@ -41,7 +41,7 @@
                         <div class="h-2 w-2 rounded-full bg-rose-400 shadow-[0_0_10px_#fb7185] group-hover:scale-110 transition-transform"></div>
                         <div>
                             <div class="font-display text-sm tracking-[0.2em] text-slate-100">Admin</div>
-                            <div class="text-[0.6rem] uppercase tracking-wider text-slate-500 mt-0.5">Time Management Pet</div>
+                            <div class="text-[0.6rem] uppercase tracking-wider text-slate-500 mt-0.5">DayBook</div>
                         </div>
                     </a>
                 </div>
@@ -119,7 +119,7 @@
 
                 <footer class="admin-footer">
                     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-                        <span>Admin Console · Time Management Pet</span>
+                        <span>Admin Console · DayBook</span>
                         <span>{{ now()->format('M j, Y · g:i A') }}</span>
                     </div>
                 </footer>

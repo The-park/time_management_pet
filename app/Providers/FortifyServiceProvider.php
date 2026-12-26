@@ -152,7 +152,7 @@ class FortifyServiceProvider extends ServiceProvider
         // and any admin-triggered resends from /admin/users/{id}.
         VerifyEmail::toMailUsing(function ($notifiable, $url) {
             return (new MailMessage)
-                ->subject('Verify your Time Management Pet email')
+                ->subject('Verify your DayBook email')
                 ->view('emails.verify-email', [
                     'url' => $url,
                     'user' => $notifiable,
@@ -166,7 +166,7 @@ class FortifyServiceProvider extends ServiceProvider
             ], false));
 
             return (new MailMessage)
-                ->subject('Reset your Time Management Pet password')
+                ->subject('Reset your DayBook password')
                 ->view('emails.reset-password', [
                     'url' => $url,
                     'user' => $notifiable,

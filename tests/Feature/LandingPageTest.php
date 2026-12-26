@@ -28,7 +28,7 @@ class LandingPageTest extends TestCase
             ->assertSee('id="how-it-works"', false)
             ->assertSee('id="custom-countdown"', false)
             ->assertSee('data-cc-start', false)
-            ->assertDontSee('Time Management Pet mascot', false);
+            ->assertDontSee('DayBook mascot', false);
     }
 
     public function test_landing_ctas_point_to_registration_login_and_timer(): void

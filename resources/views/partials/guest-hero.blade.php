@@ -7,7 +7,7 @@
             <span>Build a day you’re proud of.</span>
         </h1>
         <p class="landing-lede">
-            Time Management Pet turns daily activities into clear time blocks, honest efficiency insights,
+            DayBook turns daily activities into clear time blocks, honest efficiency insights,
             and practical goals—so you can stop guessing and start improving.
         </p>
         <div class="landing-actions">
@@ -26,7 +26,7 @@
 
     <div class="landing-preview" aria-label="Example dashboard showing time blocks, efficiency, and a goal">
         <div class="preview-topline">
-            <div class="preview-brandmark" aria-hidden="true">T</div>
+            <div class="preview-brandmark" aria-hidden="true">D</div>
             <div>
                 <p>Today at a glance</p>
                 <span>A simple view of where the day went</span>
@@ -120,7 +120,7 @@
     <div class="landing-section-heading">
         <span class="landing-kicker">A simple feedback loop</span>
         <h2 id="how-title">Understand first. Improve second.</h2>
-        <p>Time Management Pet is built around reflection, not pressure.</p>
+        <p>DayBook is built around reflection, not pressure.</p>
     </div>
     <ol class="landing-steps">
         <li>

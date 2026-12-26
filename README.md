@@ -1,59 +1,134 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+<h1 align="center">DayBook</h1>
 
 <p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
+  <em>See where your time goes. Build a day you're proud of.</em>
 </p>
 
-## About Laravel
+<p align="center">
+  DayBook is a personal time-accountability web app that turns your daily
+  activities into clear <strong>time blocks</strong>, honest
+  <strong>efficiency insights</strong>, and practical <strong>goals</strong> —
+  so you can stop guessing and start improving.
+</p>
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+> ## ⚠️ Demo Data Notice
+>
+> This repository is published for **review and evaluation only** and contains
+> **demo/seed data — no real user data**. Specifically:
+>
+> - `database/seeders/DemoUserSeeder.php` creates a single demo account
+>   (**`demo@daybook.test`** / password: **`password1234`**) with a week of
+>   sample time blocks and daily goals.
+> - `database/seeders/quotes_data/` contains a curated set of motivational
+>   quotes used as sample content.
+> - No personal, private, or production data of any kind is included in this
+>   repository. If you deploy DayBook yourself, the data you create belongs
+>   to you.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## ✨ Features
 
-## Learning Laravel
+- **Time blocks** — log what you did and when; gaps are detected and can be
+  auto-filled based on your configured threshold.
+- **Daily efficiency insights** — see your day split into productive, neutral,
+  and unlogged time with a clear efficiency score.
+- **Goals that attribute** — set daily goals and see which time blocks actually
+  contributed to them, with goal-probability estimates.
+- **Daily priorities** — add things-to-do for the day, track them, and roll
+  unfinished items over to the next day.
+- **Revision Ladder** — a spaced-repetition study planner with review
+  scheduling and an immutable review audit log.
+- **Smart suggestions** — Markov-chain–based next-activity suggestions from
+  your own history.
+- **History** — review past days and spot patterns over time.
+- **Your logs belong to you** — export your data as JSON and email yourself a
+  data backup at any time.
+- **Accounts done right** — registration, login, email verification, and
+  password reset (Laravel Fortify).
+- **Admin console** — user management (suspend / restore / verify / delete),
+  administrator management, audit log, domain allow-list, and quote
+  management.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## 🛠 Tech Stack
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+| Layer     | Technology                                  |
+|-----------|---------------------------------------------|
+| Backend   | PHP 8.2+, [Laravel 12](https://laravel.com) |
+| Auth      | [Laravel Fortify](https://laravel.com/docs/fortify) |
+| UI        | Blade, [Livewire 3](https://livewire.laravel.com), Alpine.js |
+| Styling   | Tailwind CSS 4                               |
+| Build     | Vite 7                                       |
+| ML        | [php-ai/php-ml](https://php-ai.ml) (Markov suggestions) |
+| Database  | MySQL (sessions, cache & queues on `database` driver) |
+| Testing   | Pest 3 (PHP) + `node --test` (JS)            |
 
-## Laravel Sponsors
+## 🚀 Getting Started
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+### Requirements
 
-### Premium Partners
+- PHP **8.2+** (with common extensions for Laravel & MySQL)
+- Composer 2
+- Node.js 20+ / npm
+- MySQL 8+
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+### Setup
 
-## Contributing
+```bash
+# 1. Install PHP dependencies
+composer install
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+# 2. Create your environment file and app key
+cp .env.example .env
+php artisan key:generate
 
-## Code of Conduct
+# 3. Configure the database in .env
+#    DB_CONNECTION=mysql
+#    DB_DATABASE=daybook
+#    DB_USERNAME=...
+#    DB_PASSWORD=...
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+# 4. Run migrations (add --seed to load the DEMO data described above)
+php artisan migrate --seed
 
-## Security Vulnerabilities
+# 5. Install front-end dependencies and build assets
+npm install
+npm run build        # or: npm run dev (hot reload)
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+# 6. Serve the app (and a queue worker for backup emails)
+php artisan serve
+php artisan queue:work
+```
 
-## License
+Convenience scripts are provided in `composer.json`:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+composer setup   # install + key:generate + migrate + npm install/build
+composer dev     # serve + queue:listen + vite concurrently
+composer test    # config:clear + full Pest test suite
+```
+
+### Demo login
+
+After `php artisan migrate --seed`:
+
+| Field    | Value                  |
+|----------|------------------------|
+| Email    | `demo@daybook.test`  |
+| Password | `password1234`         |
+
+## 🧪 Tests
+
+```bash
+composer test          # PHP feature/unit tests (Pest)
+npm run test:js        # JavaScript tests
+```
+
+## 📄 License
+
+**Proprietary — All rights reserved.** DayBook is *not* open-source. The
+code in this repository is published solely for viewing, review, and
+evaluation. Any use, copying, modification, distribution, or deployment —
+including commercial use — requires **prior written consent and a paid
+license** from the copyright holder. See the [LICENSE](LICENSE) file for the
+full terms and contact details for licensing requests.

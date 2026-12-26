@@ -2,12 +2,12 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "laravel/laravel",
     "type": "project",
-    "description": "Time Management Pet — track time blocks, goals, and daily efficiency.",
+    "description": "DayBook — track time blocks, goals, and daily efficiency.",
     "keywords": [
         "laravel",
         "framework"
     ],
-    "license": "MIT",
+    "license": "proprietary",
     "require": {
         "php": "^8.2",
         "laravel/fortify": "^1.21",

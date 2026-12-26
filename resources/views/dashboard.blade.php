@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page_title', auth()->check() ? 'Dashboard' : 'Time Management Pet')
+@section('page_title', auth()->check() ? 'Dashboard' : 'DayBook')
 
 @section('content')
     @php

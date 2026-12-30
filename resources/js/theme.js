@@ -65,9 +65,11 @@
 
     // Wave timing: cover phase expands the disc from the click origin,
     // reveal phase dissolves it to expose the freshly swapped theme.
-    const WAVE = { cover: 320, reveal: 420 };
-    const WAVE_COVER_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
-    const WAVE_REVEAL_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    // Paced slowly with an ease-in-out rhythm so the theme change is felt
+    // as a deliberate moment rather than a flash.
+    const WAVE = { cover: 560, reveal: 680 };
+    const WAVE_COVER_EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';
+    const WAVE_REVEAL_EASE = 'cubic-bezier(0.45, 0.05, 0.35, 1)';
     let activeWave = null;
 
     // A rapid re-click cancels the wave in flight. The cancelled flag keeps
@@ -88,20 +90,28 @@
     // start state through the stagger delay, then releases each element
     // back to its natural CSS state — nothing lingers after the entrance.
     const CONTENT_REVEAL = {
-        duration: 380,
+        duration: 480,
         easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
         targets: [
             // App sticky header / landing nav / admin mobile header.
-            { selector: 'header', delay: 40, from: { opacity: 0, transform: 'translateY(-10px)' } },
+            { selector: 'header', delay: 60, from: { opacity: 0, transform: 'translateY(-10px)' } },
             // App + admin main content slides in gently from the side.
-            { selector: 'main', delay: 130, from: { opacity: 0, transform: 'translateX(16px)' } },
+            { selector: 'main', delay: 200, from: { opacity: 0, transform: 'translateX(16px)' } },
             // Guest shell has no <main>; its content wrapper gets the same move.
-            { selector: '.guest-main', delay: 130, from: { opacity: 0, transform: 'translateX(16px)' } },
+            { selector: '.guest-main', delay: 200, from: { opacity: 0, transform: 'translateX(16px)' } },
             // Admin sidebar arrives from the left.
-            { selector: 'aside', delay: 130, from: { opacity: 0, transform: 'translateX(-16px)' } },
-            // Floating last-log timer rises into place.
-            { selector: '.chrono-last-log-timer', delay: 220, from: { opacity: 0, transform: 'translateY(14px)' } },
-            { selector: 'footer', delay: 280, from: { opacity: 0, transform: 'translateY(10px)' } },
+            { selector: 'aside', delay: 200, from: { opacity: 0, transform: 'translateX(-16px)' } },
+            // Floating last-log timer rises into place. It is centered with
+            // translateX(-50%), so both keyframes must preserve that shift —
+            // a plain 'none' end state would yank it to the page edge during
+            // the animation and snap it back to center when the animation ends.
+            {
+                selector: '.chrono-last-log-timer',
+                delay: 320,
+                from: { opacity: 0, transform: 'translateX(-50%) translateY(14px)' },
+                to: { opacity: 1, transform: 'translateX(-50%)' },
+            },
+            { selector: 'footer', delay: 400, from: { opacity: 0, transform: 'translateY(10px)' } },
         ],
     };
 
@@ -119,11 +129,11 @@
         };
 
         let longest = 0;
-        CONTENT_REVEAL.targets.forEach(({ selector, delay, from }) => {
+        CONTENT_REVEAL.targets.forEach(({ selector, delay, from, to }) => {
             document.querySelectorAll(selector).forEach((el) => {
                 try {
                     const anim = el.animate(
-                        [from, { opacity: 1, transform: 'none' }],
+                        [from, to || { opacity: 1, transform: 'none' }],
                         {
                             duration: CONTENT_REVEAL.duration,
                             delay,

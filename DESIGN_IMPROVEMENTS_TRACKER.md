@@ -33,7 +33,7 @@
 | V8 | No global 150ms hover/press feedback on buttons/links | app shell-wide |
 
 ### Documented N/A for this codebase (no re-investigation needed)
-- **01 Theme switching (click-origin reveal):** app has no dark/light toggle; adding full dark mode is a separate feature, out of scope for a polish pass.
+- ~~**01 Theme switching (click-origin reveal):** no dark/light toggle existed.~~ ✅ **IMPLEMENTED in pass 2 (T10–T13 below)** — full night mode with click-origin View Transitions reveal.
 - **02 Progress connectors:** no multi-step wizard/stepper exists.
 - **03 Skeleton loaders:** all content is server-rendered (no async fetch-then-render regions); nothing to skeletonize without changing data flow (guardrail).
 - **05 Elastic overscroll:** native only — added `overscroll-behavior: contain` to scrollable panels; custom spring physics rejected (would need a JS scroll library).
@@ -62,6 +62,28 @@
 - [x] **T9** `overscroll-behavior: contain` on `.admin-sidebar`.
 
 ---
+
+## Pass 2 — Night Mode & Further Polish (added on request)
+
+### Priority 4 — Night Mode (micro-interaction 01, now applicable)
+- [x] **T10** New `resources/js/theme.js` (imported first in `app.js`): persisted preference (`localStorage "chrono.theme.v1"` = `dark|light`), follows `prefers-color-scheme` while no explicit choice exists (and on system change), cross-tab sync via `storage` event, dynamic `<meta name="theme-color">`, and the **click-origin circular reveal** via `document.startViewTransition()` + `clip-path: circle()` anchored to `event.clientX/Y` (480ms, `cubic-bezier(0.22,1,0.36,1)`), with instant-swap fallback for unsupported browsers and `prefers-reduced-motion`.
+- [x] **T11** FOUC-free boot script (`chrono.theme.v1` → `system → <html data-theme="dark">`) added to the `<head>` of all 4 layouts: `app`, `guest`, `admin`, `admin-guest`. Verified the `layout-hydration.test.mjs` script-slice contract is untouched (marker + first IIFE after it intact).
+- [x] **T12** Full dark theme in `app.css` ("NIGHT MODE" section, ~210 lines, all `[data-theme="dark"]`-scoped so no-JS users never get a half theme):
+  - Token overrides for `body.app-shell` (incl. all `--chrono-*`) and `body.landing-shell` + `color-scheme: dark` for native controls.
+  - Dark ramp: page `#0b1220` < inset `#101a2e` < surface `#152036` < raised `#243247` < chrome `#2c3a52`; accent `#2dd4bf`, accent-dark `#5eead4`, soft `#11332e`.
+  - Dark counterparts for every forced light-mode class remap (slate text/bg, semantic emerald/rose/amber/sky/cyan/teal/violet/orange text, tinted backgrounds) — rules already using `var(--app-*)` resolve automatically.
+  - Chrome: sticky headers, thead, inputs/selects/textareas (recessed `#0f1a30` fill, `#334155` border), placeholders, panel shadows, modal via `--chrono-bg`, brighter focus rings.
+  - **CTA ink flip:** bright-teal buttons (auth, rules add, nav CTA, chrono-blue) carry dark ink `#052e2b` in dark mode — white would fail AA; verified all 12 key dark pairs ≥ 4.5:1.
+  - Landing hardcodes (principle panel, preview card bars/borders, countdown widget inputs) + goal-report rails/heads + admin rose accents.
+  - Avoided every hex on the contrast test's forbidden list (`#0d1420|#121d2d|#101925|#172230|#112237|#233147|#263449`) — verified by script.
+- [x] **T13** Toggle button (sun/moon SVG swap via CSS, `data-theme-toggle`, dynamic aria-label/title) placed in: app nav (auth + guest branches), landing nav, guest card (fixed top-right), admin sidebar + admin mobile header, admin-guest (fixed top-right). Styles: `.theme-toggle` (34×34, currentColor-mixed border, teal hover) in both shells.
+
+### Pass-2 verification
+- [x] Python mirror of `contrast-design-system.test.mjs`: **ALL CHECKS PASSED** (light assertions intact, no forbidden hexes, CSS braces balanced).
+- [x] Dark-palette AA spot-checks: 12/12 pairs ≥ 4.5:1 (ink/muted/7 semantic colors on surface, accent on bg, dark ink on accent CTA).
+- [x] Layout contract checks: hydration marker/script slice intact; toggle counts (app 2, guest 1, admin 2, admin-guest 1) and boot scripts (1 each) verified.
+- [~] `npm run build` / `npm run test:js` — still **BLOCKED: no Node.js on this machine**. ⚠️ Run `npm run build` (+ optionally `npm run test:js`) on a machine with Node before deploying; `public/build` must be regenerated for both pass 1 and pass 2 changes.
+- Note: `errors/layout.blade.php` is intentionally excluded — it is self-contained with its own always-dark chrono theme and no `app-shell` class, so it renders identically in both modes.
 
 ## Phase 4 — Verification Log
 - [~] `npm run build` — **BLOCKED: Node.js is not installed on this machine** (no node/npm in user or machine PATH; `node_modules` was copied from another machine). Per project rules, nothing was installed. ⚠️ **Action required:** on a machine with Node, run `npm run build` once to regenerate `public/build` assets — the current built CSS/JS predate these changes.

@@ -3,6 +3,11 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <script>
+            // Night-mode boot: apply the saved (or system) theme before the
+            // first paint so there is no flash. Owned by resources/js/theme.js.
+            (() => { try { const m = localStorage.getItem('chrono.theme.v1') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); if (m === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch {} })();
+        </script>
         <title>@hasSection('page_title')@yield('page_title') · @endif{{ config('app.name', 'DayBook') }} · Admin</title>
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
@@ -64,6 +69,12 @@
                     <div class="text-[0.6rem] uppercase tracking-wider text-slate-500">Signed in</div>
                     <div class="mt-1 text-sm text-slate-200 truncate">{{ $admin?->name ?? 'Admin' }}</div>
                     <div class="text-xs text-slate-500 truncate">{{ $admin?->email }}</div>
+                    <div class="mt-3">
+                        <button type="button" data-theme-toggle class="theme-toggle" aria-label="Switch theme">
+                            <svg class="theme-icon-moon h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z"/></svg>
+                            <svg class="theme-icon-sun h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"/></svg>
+                        </button>
+                    </div>
                     <form method="POST" action="{{ route('admin.logout') }}" class="mt-3">
                         @csrf
                         <button type="submit"
@@ -84,10 +95,16 @@
                             <div class="h-2 w-2 rounded-full bg-rose-400 shadow-[0_0_8px_#fb7185]"></div>
                             <span class="font-display text-sm tracking-[0.2em]">Admin</span>
                         </a>
-                        <form method="POST" action="{{ route('admin.logout') }}">
-                            @csrf
-                            <button type="submit" class="text-xs text-slate-400 hover:text-rose-300">Sign out</button>
-                        </form>
+                        <div class="flex items-center gap-2">
+                            <button type="button" data-theme-toggle class="theme-toggle" aria-label="Switch theme">
+                                <svg class="theme-icon-moon h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z"/></svg>
+                                <svg class="theme-icon-sun h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"/></svg>
+                            </button>
+                            <form method="POST" action="{{ route('admin.logout') }}">
+                                @csrf
+                                <button type="submit" class="text-xs text-slate-400 hover:text-rose-300">Sign out</button>
+                            </form>
+                        </div>
                     </div>
                     <nav class="flex overflow-x-auto border-t border-slate-800/60 text-xs">
                         @foreach ($navItems as $item)

@@ -812,3 +812,214 @@ body.app-shell {
 
 /* T9 — native overscroll containment on scrollable panels (05). */
 .admin-sidebar { overscroll-behavior: contain; }
+
+/* =====================================================================
+   NIGHT MODE (T10–T13) — full dark theme, tracked in
+   DESIGN_IMPROVEMENTS_TRACKER.md. Activated by <html data-theme="dark">,
+   set pre-paint by the inline boot script in each layout and managed by
+   resources/js/theme.js. Light mode stays the default and everything
+   below is attribute-scoped, so no-JS visitors never get a half theme.
+   Dark ramp: page #0b1220 < inset #101a2e < surface #152036 < raised
+   #243247 < chrome #2c3a52. Accent shifts to bright teal (#2dd4bf) for
+   text/borders (AA on dark); CTA buttons flip to dark ink on that teal.
+   ===================================================================== */
+
+[data-theme="dark"] body.app-shell {
+    --app-bg: #0b1220;
+    --app-surface: #152036;
+    --app-ink: #e5e7eb;
+    --app-muted: #94a3b8;
+    --app-accent: #2dd4bf;
+    --app-accent-dark: #5eead4;
+    --app-line: #2c3a52;
+    --app-soft: #11332e;
+    --chrono-bg: #0b1220;
+    --chrono-panel: #152036;
+    --chrono-blue: #2dd4bf;
+    --chrono-orange: #fb923c;
+    --chrono-red: #fb7185;
+    --chrono-green: #34d399;
+    color-scheme: dark;
+}
+
+[data-theme="dark"] body.landing-shell {
+    --landing-bg: #0b1220;
+    --landing-surface: #152036;
+    --landing-ink: #e5e7eb;
+    --landing-muted: #94a3b8;
+    --landing-accent: #2dd4bf;
+    --landing-accent-dark: #5eead4;
+    --landing-line: #2c3a52;
+    --landing-soft: #11332e;
+    color-scheme: dark;
+}
+
+/* Dark counterparts of the light class-remap layer. Rules that already
+   reference var(--app-*) (borders, dividers, emerald-soft backgrounds)
+   resolve automatically and are intentionally not repeated. */
+[data-theme="dark"] .app-shell :not(button):not(a):not(input):not(select):not(textarea)[class*="text-slate-50"],
+[data-theme="dark"] .app-shell :not(button):not(a):not(input):not(select):not(textarea)[class*="text-slate-100"] { color: var(--app-ink) !important; }
+[data-theme="dark"] .app-shell :not(button):not(a):not(input):not(select):not(textarea)[class*="text-slate-200"],
+[data-theme="dark"] .app-shell :not(button):not(a):not(input):not(select):not(textarea)[class*="text-slate-300"],
+[data-theme="dark"] .app-shell :not(button):not(a):not(input):not(select):not(textarea)[class*="text-slate-400"],
+[data-theme="dark"] .app-shell :not(button):not(a):not(input):not(select):not(textarea)[class*="text-slate-500"] { color: var(--app-muted) !important; }
+[data-theme="dark"] .app-shell :is(button, a)[class*="text-slate-50"],
+[data-theme="dark"] .app-shell :is(button, a)[class*="text-slate-100"] { color: var(--app-ink) !important; }
+[data-theme="dark"] .app-shell :is(button, a)[class*="text-slate-200"],
+[data-theme="dark"] .app-shell :is(button, a)[class*="text-slate-300"],
+[data-theme="dark"] .app-shell :is(button, a)[class*="text-slate-400"],
+[data-theme="dark"] .app-shell :is(button, a)[class*="text-slate-500"] { color: var(--app-muted) !important; }
+[data-theme="dark"] .app-shell [class*="bg-slate-800"] { background-color: #243247 !important; }
+[data-theme="dark"] .app-shell [class*="bg-slate-700"] { background-color: #2c3a52 !important; }
+[data-theme="dark"] .app-shell [class*="bg-slate-900"] { background-color: var(--app-surface) !important; }
+[data-theme="dark"] .app-shell [class*="bg-slate-950"] { background-color: #101a2e !important; }
+[data-theme="dark"] .app-shell [class*="bg-rose-900"],
+[data-theme="dark"] .app-shell [class*="bg-rose-950"] { background-color: #3b1220 !important; }
+[data-theme="dark"] .app-shell [class*="bg-amber-900"],
+[data-theme="dark"] .app-shell [class*="bg-amber-950"] { background-color: #3a2a10 !important; }
+[data-theme="dark"] .app-shell [class*="bg-sky-900"],
+[data-theme="dark"] .app-shell [class*="bg-sky-950"],
+[data-theme="dark"] .app-shell [class*="bg-cyan-900"],
+[data-theme="dark"] .app-shell [class*="bg-cyan-950"] { background-color: #0e2a33 !important; }
+[data-theme="dark"] .app-shell [class*="text-emerald-50"],
+[data-theme="dark"] .app-shell [class*="text-emerald-100"],
+[data-theme="dark"] .app-shell [class*="text-emerald-200"],
+[data-theme="dark"] .app-shell [class*="text-emerald-300"],
+[data-theme="dark"] .app-shell [class*="text-emerald-400"],
+[data-theme="dark"] .app-shell [class*="text-emerald-500"] { color: #34d399 !important; }
+[data-theme="dark"] .app-shell [class*="text-rose-50"],
+[data-theme="dark"] .app-shell [class*="text-rose-100"],
+[data-theme="dark"] .app-shell [class*="text-rose-200"],
+[data-theme="dark"] .app-shell [class*="text-rose-300"],
+[data-theme="dark"] .app-shell [class*="text-rose-400"],
+[data-theme="dark"] .app-shell [class*="text-rose-500"] { color: #fb7185 !important; }
+[data-theme="dark"] .app-shell [class*="text-amber-50"],
+[data-theme="dark"] .app-shell [class*="text-amber-100"],
+[data-theme="dark"] .app-shell [class*="text-amber-200"],
+[data-theme="dark"] .app-shell [class*="text-amber-300"],
+[data-theme="dark"] .app-shell [class*="text-amber-400"],
+[data-theme="dark"] .app-shell [class*="text-amber-500"],
+[data-theme="dark"] .app-shell [class*="text-yellow-50"],
+[data-theme="dark"] .app-shell [class*="text-yellow-100"],
+[data-theme="dark"] .app-shell [class*="text-yellow-200"],
+[data-theme="dark"] .app-shell [class*="text-yellow-300"],
+[data-theme="dark"] .app-shell [class*="text-yellow-400"],
+[data-theme="dark"] .app-shell [class*="text-yellow-500"] { color: #fbbf24 !important; }
+[data-theme="dark"] .app-shell [class*="text-sky-50"],
+[data-theme="dark"] .app-shell [class*="text-sky-100"],
+[data-theme="dark"] .app-shell [class*="text-sky-200"],
+[data-theme="dark"] .app-shell [class*="text-sky-300"],
+[data-theme="dark"] .app-shell [class*="text-sky-400"],
+[data-theme="dark"] .app-shell [class*="text-sky-500"],
+[data-theme="dark"] .app-shell [class*="text-blue-50"],
+[data-theme="dark"] .app-shell [class*="text-blue-100"],
+[data-theme="dark"] .app-shell [class*="text-blue-200"],
+[data-theme="dark"] .app-shell [class*="text-blue-300"],
+[data-theme="dark"] .app-shell [class*="text-blue-400"],
+[data-theme="dark"] .app-shell [class*="text-blue-500"] { color: #38bdf8 !important; }
+[data-theme="dark"] .app-shell [class*="text-cyan-50"],
+[data-theme="dark"] .app-shell [class*="text-cyan-100"],
+[data-theme="dark"] .app-shell [class*="text-cyan-200"],
+[data-theme="dark"] .app-shell [class*="text-cyan-300"],
+[data-theme="dark"] .app-shell [class*="text-cyan-400"],
+[data-theme="dark"] .app-shell [class*="text-cyan-500"],
+[data-theme="dark"] .app-shell [class*="text-teal-50"],
+[data-theme="dark"] .app-shell [class*="text-teal-100"],
+[data-theme="dark"] .app-shell [class*="text-teal-200"],
+[data-theme="dark"] .app-shell [class*="text-teal-300"],
+[data-theme="dark"] .app-shell [class*="text-teal-400"],
+[data-theme="dark"] .app-shell [class*="text-teal-500"] { color: #22d3ee !important; }
+[data-theme="dark"] .app-shell [class*="text-violet-50"],
+[data-theme="dark"] .app-shell [class*="text-violet-100"],
+[data-theme="dark"] .app-shell [class*="text-violet-200"],
+[data-theme="dark"] .app-shell [class*="text-violet-300"],
+[data-theme="dark"] .app-shell [class*="text-violet-400"],
+[data-theme="dark"] .app-shell [class*="text-violet-500"] { color: #a78bfa !important; }
+[data-theme="dark"] .app-shell [class*="text-orange-50"],
+[data-theme="dark"] .app-shell [class*="text-orange-100"],
+[data-theme="dark"] .app-shell [class*="text-orange-200"],
+[data-theme="dark"] .app-shell [class*="text-orange-300"],
+[data-theme="dark"] .app-shell [class*="text-orange-400"],
+[data-theme="dark"] .app-shell [class*="text-orange-500"] { color: #fb923c !important; }
+
+/* Chrome: sticky headers, table heads, form controls, modals. */
+[data-theme="dark"] .app-header { background: rgba(11, 18, 32, 0.94); }
+[data-theme="dark"] .landing-nav { background: rgba(11, 18, 32, 0.92); border-bottom-color: #2c3a52; }
+[data-theme="dark"] .app-shell thead { background: #1f2d47; }
+[data-theme="dark"] .app-shell input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+[data-theme="dark"] .app-shell select,
+[data-theme="dark"] .app-shell textarea {
+    border: 1px solid #334155 !important;
+    background: #0f1a30 !important;
+}
+[data-theme="dark"] .app-shell input::placeholder,
+[data-theme="dark"] .app-shell textarea::placeholder { color: #64748b !important; }
+[data-theme="dark"] .app-shell .chrono-panel { box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.7); }
+
+/* CTA ink flip: bright teal buttons carry dark ink in night mode so the
+   primary action keeps AA contrast (white on #2dd4bf would fail). */
+[data-theme="dark"] .app-shell :is(button, a)[class*="bg-[var(--app-accent)]"],
+[data-theme="dark"] .app-shell :is(button, a).bg-blue-500,
+[data-theme="dark"] .app-shell .bg-blue-500,
+[data-theme="dark"] .app-shell .bg-\[var\(--chrono-blue\)\],
+[data-theme="dark"] .app-shell .app-nav-cta {
+    background-color: var(--app-accent) !important;
+    color: #052e2b !important;
+}
+[data-theme="dark"] .app-shell :is(button, a)[class*="bg-"][class*="chrono-blue"] .text-slate-950,
+[data-theme="dark"] .app-shell :is(button, a)[class*="bg-"][class*="chrono-orange"] .text-slate-950,
+[data-theme="dark"] .app-shell :is(button, a).bg-blue-500 .text-slate-950 { color: #052e2b !important; }
+[data-theme="dark"] .app-shell :is(button, a).bg-rose-500 { background-color: #9f1239 !important; }
+
+/* Landing hardcodes (principle panel, dashboard preview, countdown widget). */
+[data-theme="dark"] .landing-shell .landing-button-primary,
+[data-theme="dark"] .landing-shell .landing-brand-icon { color: #052e2b; }
+[data-theme="dark"] .landing-principle { border-color: #1d4a42; }
+[data-theme="dark"] .landing-principle > div > p { color: #a9cdc6; }
+[data-theme="dark"] .landing-principle li { color: #9dbfb8; }
+[data-theme="dark"] .landing-principle strong { color: #d9e9e5; }
+[data-theme="dark"] .preview-efficiency-bar,
+[data-theme="dark"] .preview-goal-progress > div { background: #243247; }
+[data-theme="dark"] .preview-blocks li { border-top-color: #243247; }
+[data-theme="dark"] .preview-goal { border-top-color: #243247; }
+[data-theme="dark"] .landing-app-widgets > #custom-countdown input { border-color: #334155; background: #0f1a30; color: var(--landing-ink); }
+[data-theme="dark"] .landing-app-widgets > #custom-countdown input::placeholder { color: #64748b; }
+
+/* Goal report rails/heads and admin accents that hardcode light hexes. */
+[data-theme="dark"] .goal-outlook-rail,
+[data-theme="dark"] .goal-next-move,
+[data-theme="dark"] .goal-ledger-head,
+[data-theme="dark"] .goal-report-band-head { background: #1f2d47; }
+[data-theme="dark"] .admin-shell .text-rose-100 { color: #d9e9e5 !important; }
+[data-theme="dark"] .admin-shell .border-rose-500\/30 { border-color: #1d4a42 !important; }
+
+/* Brighter focus ring on dark surfaces. */
+[data-theme="dark"] .app-shell :is(a, button, input, select, textarea):focus-visible,
+[data-theme="dark"] .landing-shell :is(a, button, input):focus-visible { outline-color: rgba(45, 212, 191, 0.4); }
+
+/* T13 — theme toggle button (works inside both shells). */
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    border: 1px solid color-mix(in oklab, currentColor 30%, transparent);
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.theme-toggle:hover { color: #14b8a6; border-color: #14b8a6; }
+[data-theme="dark"] .theme-toggle:hover { color: #2dd4bf; border-color: #2dd4bf; }
+.theme-toggle .theme-icon-sun { display: none; }
+[data-theme="dark"] .theme-toggle .theme-icon-sun { display: block; }
+[data-theme="dark"] .theme-toggle .theme-icon-moon { display: none; }
+
+/* T10 — circular reveal: suppress the default View Transitions cross-fade
+   so theme.js can animate clip-path on ::view-transition-new(root). */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}

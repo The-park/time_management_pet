@@ -1,5 +1,6 @@
 import './bootstrap';
 import Alpine from 'alpinejs';
+import './theme';
 import './time12';
 import './password-toggle';
 import './password-strength';

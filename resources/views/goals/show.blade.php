@@ -438,10 +438,12 @@
                         </summary>
                         <div class="space-y-3 border-t border-slate-800/70 px-5 py-4">
                             <button type="button" data-toggle="abandon" class="w-full rounded-lg border border-rose-500/30 px-3 py-2 text-sm text-rose-300 transition-colors hover:bg-rose-500/10">Abandon goal</button>
-                            <form method="POST" action="{{ route('goals.destroy', $goal) }}" onsubmit="return confirm('Delete this goal and all its logs? This cannot be undone.');">
+                            <form method="POST" action="{{ route('goals.destroy', $goal) }}"
+                                data-hold-confirm="Delete this goal and all its logs? This cannot be undone."
+                                onsubmit="return this.dataset.holdConfirmed === '1' || confirm('Delete this goal and all its logs? This cannot be undone.');">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="w-full rounded-lg border border-slate-800 px-3 py-2 text-xs text-slate-500 transition-colors hover:border-rose-500/50 hover:text-rose-300">Delete permanently</button>
+                                <button type="submit" class="hold-target w-full rounded-lg border border-slate-800 px-3 py-2 text-xs text-slate-500 transition-colors hover:border-rose-500/50 hover:text-rose-300">Delete permanently — press and hold</button>
                             </form>
                         </div>
                     </details>

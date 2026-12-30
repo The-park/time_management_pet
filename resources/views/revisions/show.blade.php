@@ -186,11 +186,12 @@
             @endif
 
             <form method="POST" action="{{ route('revisions.destroy', $topic) }}" class="inline-flex"
-                  onsubmit="return confirm('Remove {{ addslashes($topic->title) }}? Its review history is deleted with it.');">
+                  data-hold-confirm="Remove {{ addslashes($topic->title) }}? Its review history is deleted with it."
+                  onsubmit="return this.dataset.holdConfirmed === '1' || confirm('Remove {{ addslashes($topic->title) }}? Its review history is deleted with it.');">
                 @csrf
                 @method('DELETE')
                 <button type="submit"
-                        class="rounded-md border border-rose-500/30 hover:border-rose-400 hover:bg-rose-500/10 px-3 py-1.5 text-xs text-rose-300 transition-colors">
+                        class="hold-target rounded-md border border-rose-500/30 hover:border-rose-400 hover:bg-rose-500/10 px-3 py-1.5 text-xs text-rose-300 transition-colors">
                     Delete topic
                 </button>
             </form>

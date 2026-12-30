@@ -3,6 +3,8 @@ import Alpine from 'alpinejs';
 import './time12';
 import './password-toggle';
 import './password-strength';
+import './form-feedback';
+import './hold-confirm';
 import './block-sync';
 
 window.Alpine = Alpine;

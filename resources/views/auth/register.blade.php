@@ -5,7 +5,7 @@
 @section('content')
     <h1 class="text-2xl font-semibold mb-6">Create account</h1>
 
-    <form method="POST" action="{{ route('register') }}" class="space-y-4">
+    <form method="POST" action="{{ route('register') }}" class="space-y-4" data-live-validate>
         @csrf
 
         <div>
@@ -113,12 +113,12 @@
         </div>
 
         <button id="register_button" type="submit" data-time12-gate="register"
-            class="w-full rounded-md bg-blue-500 text-slate-950 font-semibold py-2 disabled:opacity-50 disabled:cursor-not-allowed">
+            class="w-full rounded-md bg-[var(--app-accent)] hover:bg-[var(--app-accent-dark)] text-white font-semibold py-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
             Register
         </button>
     </form>
 
     <div class="mt-4 text-sm">
-        <a class="text-blue-300" href="{{ route('login') }}">Already have an account? Log in</a>
+        <a class="font-medium text-[var(--app-accent)] hover:underline" href="{{ route('login') }}">Already have an account? Log in</a>
     </div>
 @endsection

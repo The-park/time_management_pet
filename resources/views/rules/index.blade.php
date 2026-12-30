@@ -19,11 +19,10 @@
         ];
     @endphp
 
-    {{-- Hero: a soft multi-stop radial gradient that hints at the palette
-         used below, without being loud. --}}
-    <div class="relative overflow-hidden rounded-3xl border border-slate-800/60 p-8 md:p-10 mb-8
-                bg-[radial-gradient(circle_at_15%_20%,_rgba(52,211,153,0.18),_transparent_45%),radial-gradient(circle_at_85%_30%,_rgba(167,139,250,0.18),_transparent_50%),radial-gradient(circle_at_50%_100%,_rgba(56,189,248,0.15),_transparent_60%)]">
-        <div class="relative flex flex-col md:flex-row md:items-center gap-6">
+    {{-- Hero: calm surface panel. Row-level palette coding below stays —
+         it is functional, but decorative washes are stripped (60–30–10). --}}
+    <div class="chrono-panel rounded-2xl p-6 md:p-8 mb-8">
+        <div class="flex flex-col md:flex-row md:items-center gap-6">
             <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-slate-900/60 border border-slate-700/60 text-emerald-300 shadow-inner">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" class="h-7 w-7">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
@@ -57,7 +56,7 @@
             </span>
             <h2 class="font-display text-xs uppercase tracking-[0.3em] text-slate-300">Add a new rule</h2>
         </div>
-        <form method="POST" action="{{ route('rules.store') }}" class="flex flex-col sm:flex-row gap-3">
+        <form method="POST" action="{{ route('rules.store') }}" class="flex flex-col sm:flex-row gap-3" data-live-validate>
             @csrf
             <input type="text" name="text" maxlength="255" required minlength="3"
                 placeholder="e.g. No screens during the first hour after waking"
@@ -65,8 +64,8 @@
                 class="flex-1 rounded-xl bg-slate-950/60 border border-slate-700/80 px-4 py-3 text-base text-slate-100 placeholder-slate-500
                        focus:border-sky-400/60 focus:outline-none focus:ring-2 focus:ring-sky-400/30 transition-colors">
             <button type="submit"
-                class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-br from-emerald-400 to-sky-400 text-slate-950 font-semibold px-6 py-3 text-sm
-                       hover:from-emerald-300 hover:to-sky-300 active:scale-[0.98] shadow-lg shadow-emerald-500/20 transition-all">
+                class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--app-accent)] hover:bg-[var(--app-accent-dark)] text-white font-semibold px-6 py-3 text-sm
+                       active:scale-[0.98] transition-all">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" class="h-4 w-4" stroke-width="2.5">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
                 </svg>
@@ -82,7 +81,7 @@
     </section>
 
     @if ($active->isEmpty() && $inactive->isEmpty())
-        <div class="rounded-2xl border border-slate-700/40 bg-slate-900/30 p-10 text-center">
+        <div class="chrono-empty rounded-2xl border border-slate-700/40 bg-slate-900/30 p-10 text-center">
             <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-slate-800/60 mb-4">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" class="h-7 w-7 text-slate-400" stroke-width="1.5">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z"/>
@@ -116,7 +115,7 @@
                 </ul>
             </section>
         @else
-            <div class="rounded-2xl border border-slate-700/40 bg-slate-900/30 p-6 text-center text-sm text-slate-400 mb-6">
+            <div class="chrono-empty rounded-2xl border border-slate-700/40 bg-slate-900/30 p-6 text-center text-sm text-slate-400 mb-6">
                 All your rules are paused. Resume one below to bring it back.
             </div>
         @endif

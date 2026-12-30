@@ -13,6 +13,12 @@
  * transform/opacity animate (no page snapshots, no relayout), so the heavy
  * dashboard never freezes mid-wave — unlike the View Transitions API this
  * previously used, whose before/after snapshots stalled the first frames.
+ * As the wave dissolves, the page settles in with a staggered entrance:
+ * header, main content (gliding in from the side), admin sidebar, footer,
+ * and the floating last-log timer each glide into place one after another,
+ * so text and layout never pop in half-rendered. Entrance animations are
+ * registered on the wave, so a rapid re-toggle cancels them cleanly.
+ *
  * Users preferring reduced motion (or browsers without Web Animations)
  * simply swap themes instantly — every dark style is scoped to the
  * attribute, so the swap is always correct even without the animation.
@@ -76,6 +82,63 @@
         try { wave.el.remove(); } catch {}
     };
 
+    // Post-swap entrance choreography: while the wave dissolves, each
+    // region glides into place in sequence (transform/opacity only, so the
+    // compositor handles every frame). "backwards" fill holds the hidden
+    // start state through the stagger delay, then releases each element
+    // back to its natural CSS state — nothing lingers after the entrance.
+    const CONTENT_REVEAL = {
+        duration: 380,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        targets: [
+            // App sticky header / landing nav / admin mobile header.
+            { selector: 'header', delay: 40, from: { opacity: 0, transform: 'translateY(-10px)' } },
+            // App + admin main content slides in gently from the side.
+            { selector: 'main', delay: 130, from: { opacity: 0, transform: 'translateX(16px)' } },
+            // Guest shell has no <main>; its content wrapper gets the same move.
+            { selector: '.guest-main', delay: 130, from: { opacity: 0, transform: 'translateX(16px)' } },
+            // Admin sidebar arrives from the left.
+            { selector: 'aside', delay: 130, from: { opacity: 0, transform: 'translateX(-16px)' } },
+            // Floating last-log timer rises into place.
+            { selector: '.chrono-last-log-timer', delay: 220, from: { opacity: 0, transform: 'translateY(14px)' } },
+            { selector: 'footer', delay: 280, from: { opacity: 0, transform: 'translateY(10px)' } },
+        ],
+    };
+
+    const animateContentIn = (wave) => {
+        const doc = document.documentElement;
+        // The side-slide would briefly overflow the viewport to the right;
+        // clip it for the duration so no scrollbar flashes.
+        const prevOverflowX = doc.style.overflowX;
+        doc.style.overflowX = 'hidden';
+        let restored = false;
+        const restore = () => {
+            if (restored) return;
+            restored = true;
+            doc.style.overflowX = prevOverflowX;
+        };
+
+        let longest = 0;
+        CONTENT_REVEAL.targets.forEach(({ selector, delay, from }) => {
+            document.querySelectorAll(selector).forEach((el) => {
+                try {
+                    const anim = el.animate(
+                        [from, { opacity: 1, transform: 'none' }],
+                        {
+                            duration: CONTENT_REVEAL.duration,
+                            delay,
+                            easing: CONTENT_REVEAL.easing,
+                            fill: 'backwards',
+                        },
+                    );
+                    wave.anims.push(anim);
+                    longest = Math.max(longest, delay + CONTENT_REVEAL.duration);
+                } catch {}
+            });
+        });
+        window.setTimeout(restore, longest + 80);
+    };
+
     const waveToggle = (x, y, next) => {
         cancelWave();
         const dark = next === 'dark';
@@ -109,6 +172,8 @@
             // The disc fully covers the viewport here, so the restyle
             // (and its layout cost) happens invisibly behind the wave.
             setTheme(next);
+            // Regions settle in one-by-one as the wave dissolves.
+            animateContentIn(wave);
             const reveal = el.animate(
                 [
                     { opacity: 1, transform: 'scale(1)' },

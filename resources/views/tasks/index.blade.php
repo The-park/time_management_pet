@@ -14,10 +14,9 @@
         $yearlyPct = $yearlyTotal > 0 ? (int) round(($yearlyDone / $yearlyTotal) * 100) : 0;
     @endphp
 
-    {{-- Header --}}
-    <div class="relative overflow-hidden rounded-2xl border border-slate-800/60 bg-[radial-gradient(circle_at_top,_rgba(0,224,255,0.15),_transparent_45%)] p-8 mb-6">
-        <div class="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-[radial-gradient(circle,_rgba(255,107,26,0.35),_transparent_70%)] blur-2xl"></div>
-        <div class="relative flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+    {{-- Header — calm surface panel; no decorative accent washes (60–30–10). --}}
+    <div class="chrono-panel rounded-2xl p-6 md:p-8 mb-6">
+        <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
             <div>
                 <h1 class="font-display text-3xl tracking-[0.3em] uppercase">Tasks</h1>
                 <p class="text-slate-300 text-sm mt-2">{{ $todayLabel }}</p>
@@ -45,7 +44,7 @@
             {{-- Add daily task --}}
             <section class="chrono-panel rounded-2xl p-6 md:p-8">
                 <h2 class="font-display text-sm uppercase tracking-[0.3em] text-slate-300 mb-4">Add a daily task</h2>
-                <form method="POST" action="{{ route('tasks.store') }}" class="space-y-3">
+                <form method="POST" action="{{ route('tasks.store') }}" class="space-y-3" data-live-validate>
                     @csrf
                     <input type="hidden" name="kind" value="daily">
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -87,7 +86,7 @@
                 </div>
 
                 @if ($pendingDaily->isEmpty())
-                    <p class="text-sm text-slate-500">Nothing pending — add your first task above, or enjoy the clear list. 🎉</p>
+                    <p class="chrono-empty rounded-xl border border-dashed px-4 py-6 text-center text-sm text-slate-500">Nothing pending — add your first task above, or enjoy the clear list. 🎉</p>
                 @else
                     <ul class="space-y-2.5">
                         @foreach ($pendingDaily as $task)
@@ -105,7 +104,7 @@
                                     <button type="submit"
                                         title="Mark done"
                                         aria-label="Mark '{{ $task->title }}' done"
-                                        class="h-5 w-5 rounded-md border border-slate-600 hover:border-emerald-400 hover:bg-emerald-500/20 transition-colors flex items-center justify-center text-transparent hover:text-emerald-300 text-xs">✓</button>
+                                        class="tap-expand h-5 w-5 rounded-md border border-slate-600 hover:border-emerald-400 hover:bg-emerald-500/20 transition-colors flex items-center justify-center text-transparent hover:text-emerald-300 text-xs">✓</button>
                                 </form>
                                 <div class="min-w-0 flex-1">
                                     <p class="text-sm text-slate-100 break-words">{{ $task->title }}</p>
@@ -131,11 +130,12 @@
                                     </div>
                                 </div>
                                 <form method="POST" action="{{ route('tasks.destroy', $task) }}" class="shrink-0"
-                                    onsubmit="return confirm('Delete this task? Its history goes with it.');">
+                                    data-hold-confirm="Delete this task? Its history goes with it."
+                                    onsubmit="return this.dataset.holdConfirmed === '1' || confirm('Delete this task? Its history goes with it.');">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" title="Delete task" aria-label="Delete '{{ $task->title }}'"
-                                        class="text-slate-600 hover:text-rose-400 transition-colors text-sm">✕</button>
+                                    <button type="submit" title="Delete task — press and hold" aria-label="Delete '{{ $task->title }}' (press and hold)"
+                                        class="tap-expand text-slate-600 hover:text-rose-400 transition-colors text-sm px-1">✕</button>
                                 </form>
                             </li>
                         @endforeach
@@ -192,12 +192,12 @@
                 </div>
                 <p class="text-xs text-slate-500 mb-3">Everything that must happen this year. List as many as you like, then work through them and check them off.</p>
 
-                <div class="h-1.5 rounded-full bg-slate-800/80 overflow-hidden mb-5" role="progressbar"
+                <div class="chrono-bar h-1.5 rounded-full bg-slate-800/80 overflow-hidden mb-5" role="progressbar"
                     aria-valuenow="{{ $yearlyPct }}" aria-valuemin="0" aria-valuemax="100" aria-label="{{ $year }} yearly progress">
-                    <div class="h-full rounded-full bg-emerald-400/80 transition-all" style="width: {{ $yearlyPct }}%"></div>
+                    <div class="h-full rounded-full bg-emerald-400/80" style="width: 100%; transform: scaleX({{ number_format($yearlyPct / 100, 4) }});"></div>
                 </div>
 
-                <form method="POST" action="{{ route('tasks.store') }}" class="space-y-3 mb-5">
+                <form method="POST" action="{{ route('tasks.store') }}" class="space-y-3 mb-5" data-live-validate>
                     @csrf
                     <input type="hidden" name="kind" value="yearly">
                     <input type="hidden" name="year" value="{{ $year }}">
@@ -224,7 +224,7 @@
                     </div>
                 </form>
                 @if ($yearly->isEmpty())
-                    <p class="text-sm text-slate-500">No yearly goals yet — list everything {{ $year }} must deliver. As many as you want.</p>
+                    <p class="chrono-empty rounded-xl border border-dashed px-4 py-6 text-center text-sm text-slate-500">No yearly goals yet — list everything {{ $year }} must deliver. As many as you want.</p>
                 @else
                     <ul class="space-y-2">
                         @foreach ($yearly as $task)
@@ -240,7 +240,7 @@
                                     <form method="POST" action="{{ route('tasks.complete', $task) }}" class="shrink-0 mt-0.5">
                                         @csrf
                                         <button type="submit" title="Mark done" aria-label="Mark '{{ $task->title }}' done"
-                                            class="h-5 w-5 rounded-md border border-slate-600 hover:border-emerald-400 hover:bg-emerald-500/20 transition-colors flex items-center justify-center text-transparent hover:text-emerald-300 text-xs">✓</button>
+                                            class="tap-expand h-5 w-5 rounded-md border border-slate-600 hover:border-emerald-400 hover:bg-emerald-500/20 transition-colors flex items-center justify-center text-transparent hover:text-emerald-300 text-xs">✓</button>
                                     </form>
                                 @endif
                                 <div class="min-w-0 flex-1">
@@ -258,11 +258,12 @@
                                     @endif
                                 </div>
                                 <form method="POST" action="{{ route('tasks.destroy', $task) }}" class="shrink-0"
-                                    onsubmit="return confirm('Delete this yearly goal?');">
+                                    data-hold-confirm="Delete this yearly goal?"
+                                    onsubmit="return this.dataset.holdConfirmed === '1' || confirm('Delete this yearly goal?');">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" title="Delete" aria-label="Delete '{{ $task->title }}'"
-                                        class="text-slate-600 hover:text-rose-400 transition-colors text-sm">✕</button>
+                                    <button type="submit" title="Delete — press and hold" aria-label="Delete '{{ $task->title }}' (press and hold)"
+                                        class="tap-expand text-slate-600 hover:text-rose-400 transition-colors text-sm px-1">✕</button>
                                 </form>
                             </li>
                         @endforeach

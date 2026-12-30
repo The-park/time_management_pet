@@ -10,9 +10,9 @@
         $oldIsActive = old('is_active', true);
     @endphp
 
-    <div class="relative overflow-hidden rounded-2xl border border-slate-800/60 bg-[radial-gradient(circle_at_top,_rgba(251,191,36,0.18),_transparent_45%)] p-8 mb-8">
-        <div class="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-[radial-gradient(circle,_rgba(251,191,36,0.30),_transparent_70%)] blur-2xl"></div>
-        <div class="relative">
+    {{-- Calm surface header — accent reserved for the CTA below (60–30–10). --}}
+    <div class="chrono-panel rounded-2xl p-6 md:p-8 mb-8">
+        <div>
             <h1 class="font-display text-3xl tracking-[0.3em] uppercase">My quotes</h1>
             <p class="text-slate-300 text-sm mt-2">Your own motivational lines — they'll join the flying-quote bubble whenever you've picked "My quotes only" or "Mixed" in <a href="{{ route('settings.show') }}" class="text-amber-300 hover:underline">settings</a>.</p>
         </div>
@@ -20,7 +20,7 @@
 
     <section class="chrono-panel rounded-2xl p-6 md:p-8 mb-6">
         <h2 class="font-display text-sm uppercase tracking-[0.3em] text-slate-300 mb-4">Add a new quote</h2>
-        <form method="POST" action="{{ route('quotes.store') }}" class="space-y-3">
+        <form method="POST" action="{{ route('quotes.store') }}" class="space-y-3" data-live-validate>
             @csrf
 
             <div>
@@ -73,7 +73,7 @@
     </section>
 
     @if ($active->isEmpty() && $inactive->isEmpty())
-        <div class="chrono-panel rounded-2xl p-8 text-center">
+        <div class="chrono-panel chrono-empty rounded-2xl p-8 text-center">
             <p class="text-slate-200 text-base font-semibold">No quotes yet — add your first above.</p>
             <p class="text-slate-400 text-sm mt-2">Tip: short, punchy lines work best in the floating bubble.</p>
         </div>
@@ -85,7 +85,7 @@
             </div>
 
             @if ($active->isEmpty())
-                <div class="chrono-panel rounded-2xl p-6 text-center text-sm text-slate-400">
+                <div class="chrono-panel chrono-empty rounded-2xl p-6 text-center text-sm text-slate-400">
                     All your quotes are paused. Resume one below to bring it back.
                 </div>
             @else

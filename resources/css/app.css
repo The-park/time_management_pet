@@ -744,3 +744,71 @@ body.app-shell {
         transition: none !important;
     }
 }
+
+/* =====================================================================
+   DESIGN POLISH LAYER — 60–30–10 restraint + micro-interactions.
+   Tracked in DESIGN_IMPROVEMENTS_TRACKER.md. Every animation here is
+   compositor-friendly (transform/opacity) and is silenced site-wide by
+   the prefers-reduced-motion blocks above (they use !important).
+   ===================================================================== */
+
+/* T4 — crisp 150ms feedback on every interactive element in the shell. */
+.app-shell button,
+.app-shell a {
+    transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease,
+        box-shadow 150ms ease, transform 150ms ease, opacity 150ms ease;
+}
+
+/* T8 — 44×44px minimum tap target without changing layout (WCAG 2.5.8).
+   The pseudo-element only exists on coarse pointers, so desktop density
+   and mobile layout metrics are both untouched (zero CLS). */
+.tap-expand { position: relative; }
+@media (pointer: coarse) {
+    .tap-expand::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 44px;
+        height: 44px;
+        transform: translate(-50%, -50%);
+    }
+}
+
+/* T7 — hold-to-confirm progressive fill (1.2s, transform-only). */
+.hold-target { position: relative; overflow: hidden; }
+.hold-target > .hold-fill {
+    position: absolute;
+    inset: 0;
+    background: rgba(190, 18, 60, 0.22);
+    transform: scaleX(0);
+    transform-origin: left center;
+    pointer-events: none;
+    transition: transform 1200ms linear;
+}
+.hold-target.is-holding > .hold-fill { transform: scaleX(1); }
+
+/* T6 — progress bars sweep in with a compositor-friendly scaleX animation.
+   The child carries the final scaleX()/width inline; the keyframe only
+   defines the start state so it grows from zero to its rendered value. */
+.chrono-bar > * { transform-origin: left center; animation: chronoBarGrow 600ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes chronoBarGrow { from { transform: scaleX(0); } }
+
+/* T5 — empty states fade + rise into place (240ms). */
+.chrono-empty { animation: chronoEmptyIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes chronoEmptyIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* T3 — live input feedback: soft success tint + character counter.
+   Colors come from the approved AA palette (verified by the
+   contrast-design-system test). */
+.app-shell .field-ok { border-color: #047857 !important; }
+.app-shell .field-ok:focus { border-color: var(--app-accent) !important; }
+.char-counter { margin-top: 2px; text-align: right; font-size: 0.65rem; color: var(--app-muted); }
+.char-counter.is-warm { color: #854d0e; }
+.char-counter.is-full { color: #b45309; font-weight: 600; }
+
+/* T9 — native overscroll containment on scrollable panels (05). */
+.admin-sidebar { overscroll-behavior: contain; }

@@ -26,11 +26,12 @@
             @enderror
         </div>
 
-        <button type="submit" class="w-full rounded-md bg-blue-500 text-slate-950 font-semibold py-2">Log in</button>
+        <button type="submit"
+            class="w-full rounded-md bg-[var(--app-accent)] hover:bg-[var(--app-accent-dark)] text-white font-semibold py-2 transition-colors">Log in</button>
     </form>
 
     <div class="mt-4 flex items-center justify-between text-sm">
-        <a class="text-blue-300" href="{{ route('password.request') }}">Forgot password?</a>
-        <a class="text-blue-300" href="{{ route('register') }}">Create account</a>
+        <a class="font-medium text-[var(--app-accent)] hover:underline" href="{{ route('password.request') }}">Forgot password?</a>
+        <a class="font-medium text-[var(--app-accent)] hover:underline" href="{{ route('register') }}">Create account</a>
     </div>
 @endsection

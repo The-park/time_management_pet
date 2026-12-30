@@ -1016,10 +1016,18 @@ body.app-shell {
 [data-theme="dark"] .theme-toggle .theme-icon-sun { display: block; }
 [data-theme="dark"] .theme-toggle .theme-icon-moon { display: none; }
 
-/* T10 — circular reveal: suppress the default View Transitions cross-fade
-   so theme.js can animate clip-path on ::view-transition-new(root). */
-::view-transition-old(root),
-::view-transition-new(root) {
-    animation: none;
-    mix-blend-mode: normal;
+/* T10 — wave theme toggle: the disc theme.js expands from the click origin.
+   Only transform/opacity animate (both compositor-friendly), so the wave
+   never triggers layout on the heavy dashboard. theme.js swaps the theme
+   while the disc covers the viewport, then dissolves it (scale + fade). */
+.theme-wave {
+    position: fixed;
+    z-index: 2147483000;
+    border-radius: 50%;
+    pointer-events: none;
+    transform: scale(0);
+    will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+    .theme-wave { display: none; }
 }

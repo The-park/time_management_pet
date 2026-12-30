@@ -160,6 +160,64 @@
                 color: #be123c;
                 text-shadow: none;
             }
+            /* Night mode: <html data-theme="dark"> flips --app-ink/--app-muted to
+               light values, so these fixed surfaces need dark counterparts or the
+               "Time passed" / "End of day left" text renders light-on-white.
+               Tones shift to the bright ramp used by the shared night theme in
+               resources/css/app.css (amber #fbbf24, orange #fb923c, rose #fb7185)
+               and the panel follows the #0b1220 < #101a2e dark surface ramp. */
+            [data-theme="dark"] .chrono-flying-quote {
+                background: rgba(16, 26, 46, 0.96);
+                border-color: rgba(45, 212, 191, 0.28);
+                box-shadow: 0 12px 30px -18px rgba(0, 0, 0, 0.7);
+            }
+            [data-theme="dark"] .chrono-last-log-timer {
+                background: rgba(16, 26, 46, 0.96);
+                box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.75);
+            }
+            [data-theme="dark"] .chrono-last-log-timer__item {
+                background: #101a2e;
+            }
+            [data-theme="dark"] .chrono-last-log-timer[data-gap-tone="watch"] .chrono-last-log-timer__item:first-child {
+                border-color: rgba(251, 191, 36, 0.35);
+                box-shadow: 0 0 20px rgba(251, 191, 36, 0.08);
+            }
+            [data-theme="dark"] .chrono-last-log-timer[data-gap-tone="watch"] .chrono-last-log-timer__item:first-child strong {
+                color: #fbbf24;
+            }
+            [data-theme="dark"] .chrono-last-log-timer[data-gap-tone="warm"] .chrono-last-log-timer__item:first-child {
+                border-color: rgba(251, 146, 60, 0.4);
+                box-shadow: 0 0 22px rgba(251, 146, 60, 0.1);
+            }
+            [data-theme="dark"] .chrono-last-log-timer[data-gap-tone="warm"] .chrono-last-log-timer__item:first-child strong {
+                color: #fb923c;
+            }
+            [data-theme="dark"] .chrono-last-log-timer[data-gap-tone="danger"] .chrono-last-log-timer__item:first-child {
+                border-color: rgba(251, 113, 133, 0.4);
+                box-shadow: 0 0 26px rgba(251, 113, 133, 0.1);
+            }
+            [data-theme="dark"] .chrono-last-log-timer[data-gap-tone="danger"] .chrono-last-log-timer__item:first-child strong {
+                color: #fb7185;
+            }
+            [data-theme="dark"] .chrono-last-log-timer[data-day-tone="watch"] .chrono-last-log-timer__item:last-child {
+                border-color: rgba(251, 191, 36, 0.35);
+            }
+            [data-theme="dark"] .chrono-last-log-timer[data-day-tone="watch"] .chrono-last-log-timer__count {
+                color: #fbbf24;
+            }
+            [data-theme="dark"] .chrono-last-log-timer[data-day-tone="warm"] .chrono-last-log-timer__item:last-child {
+                border-color: rgba(251, 146, 60, 0.4);
+            }
+            [data-theme="dark"] .chrono-last-log-timer[data-day-tone="warm"] .chrono-last-log-timer__count {
+                color: #fb923c;
+            }
+            [data-theme="dark"] .chrono-last-log-timer[data-day-tone="danger"] .chrono-last-log-timer__item:last-child {
+                border-color: rgba(251, 113, 133, 0.45);
+                box-shadow: 0 0 28px rgba(251, 113, 133, 0.12);
+            }
+            [data-theme="dark"] .chrono-last-log-timer[data-day-tone="danger"] .chrono-last-log-timer__count {
+                color: #fb7185;
+            }
             .chrono-last-log-timer[hidden] {
                 display: none;
             }

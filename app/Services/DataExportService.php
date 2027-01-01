@@ -26,7 +26,9 @@ use Carbon\CarbonImmutable;
 class DataExportService
 {
     // v6: added `daily_tasks` (TASKS_FEATURE_TRACKER.md T7).
-    public const SCHEMA_VERSION = 6;
+    // v7: added `daily_tasks.carried_from_year` (yearly carry-over trail,
+    //     2027-01-01 fix — pending yearly tasks roll into the new year).
+    public const SCHEMA_VERSION = 7;
 
     /**
      * Build the export payload as a PHP array. JSON-encoding is left
@@ -227,6 +229,7 @@ class DataExportService
                 'rolled_from'     => optional($t->rolled_from)->toDateString(),
                 'rollover_count'  => (int) $t->rollover_count,
                 'year'            => $t->year !== null ? (int) $t->year : null,
+                'carried_from_year' => $t->carried_from_year !== null ? (int) $t->carried_from_year : null,
                 'created_at'      => optional($t->created_at)->toIso8601String(),
             ];
         })->all();

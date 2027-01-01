@@ -14,7 +14,11 @@ use Illuminate\Database\Eloquent\Model;
  *  - daily:  due_date-driven; TaskService rolls missed tasks forward and
  *            stamps `rolled_from` with the first missed day.
  *  - yearly: belongs to a calendar-year list (uncapped — list as many
- *    necessary things as you want, then work through them).
+ *    necessary things as you want, then work through them). A PENDING
+ *    yearly task whose year has passed is carried into the new year by
+ *    TaskService, which stamps `carried_from_year` with the FIRST year it
+ *    was carried from (same "original story" rule as `rolled_from`).
+ *    Completed tasks never move.
  *
  * `title` / `description` are encrypted at rest (same cast as
  * TimeBlock.reason) — task text is private user data, same as daily logs.
@@ -53,6 +57,7 @@ class DailyTask extends Model
         'rolled_from',
         'rollover_count',
         'year',
+        'carried_from_year',
     ];
 
     /**
@@ -71,6 +76,7 @@ class DailyTask extends Model
             'rolled_from' => 'date',
             'rollover_count' => 'integer',
             'year' => 'integer',
+            'carried_from_year' => 'integer',
         ];
     }
 
@@ -112,5 +118,17 @@ class DailyTask extends Model
     {
         return $this->kind === self::KIND_DAILY
             && $this->rolled_from !== null;
+    }
+
+    /**
+     * True when this yearly task was carried over from an earlier calendar
+     * year because it was still pending when the year changed — the UI
+     * renders the "↻ Carried over from <year>" badge from this. Mirrors
+     * isRolledOver() for daily tasks (2027-01-01 yearly carry-over fix).
+     */
+    public function isCarriedOver(): bool
+    {
+        return $this->kind === self::KIND_YEARLY
+            && $this->carried_from_year !== null;
     }
 }

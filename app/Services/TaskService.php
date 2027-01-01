@@ -33,7 +33,15 @@ class TaskService
      * still says "rolled over from Mon" on Friday), and `rollover_count`
      * tracks how many days it has rolled. Completed tasks are never touched.
      *
-     * @return int number of tasks rolled
+     * Yearly carry-over (2027-01-01 fix): a pending yearly task whose
+     * `year` is in the past is carried into the current year instead of
+     * vanishing from the list when the calendar year changes.
+     * `carried_from_year` keeps the FIRST year it was carried from (same
+     * "original story" rule as `rolled_from`) and `rollover_count` counts
+     * the carries. Completed yearly tasks stay on their original year —
+     * only unfinished work rolls over.
+     *
+     * @return int number of tasks rolled/carried
      */
     public function applyRolloverPolicy(User $user, CarbonImmutable $today): int
     {
@@ -50,6 +58,26 @@ class TaskService
             $task->rolled_from = $task->rolled_from ?? $task->due_date;
             $task->rollover_count = (int) $task->rollover_count + 1;
             $task->due_date = $today;
+            $task->save();
+            $rolled++;
+        }
+
+        // Yearly carry-over: pending tasks still stamped with an earlier
+        // calendar year move into the user's current year. Idempotent —
+        // once carried, `year` matches the current year and the row no
+        // longer matches this query.
+        $staleYearly = DailyTask::query()
+            ->yearly()
+            ->pending()
+            ->whereNotNull('year')
+            ->where('year', '<', (int) $today->year)
+            ->get();
+
+        foreach ($staleYearly as $task) {
+            /** @var DailyTask $task */
+            $task->carried_from_year = $task->carried_from_year ?? $task->year;
+            $task->rollover_count = (int) $task->rollover_count + 1;
+            $task->year = (int) $today->year;
             $task->save();
             $rolled++;
         }

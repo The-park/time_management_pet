@@ -248,6 +248,14 @@
                                     @if ($task->description)
                                         <p class="text-xs text-slate-500 mt-0.5 break-words">{{ $task->description }}</p>
                                     @endif
+                                    @if ($task->isCarriedOver() && $task->carried_from_year)
+                                        <p class="mt-1.5">
+                                            <span class="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[0.65rem] text-amber-300"
+                                                title="This task was not completed in {{ $task->carried_from_year }}, so it rolled into {{ $year }} automatically.">
+                                                ↻ Carried over from {{ $task->carried_from_year }}
+                                            </span>
+                                        </p>
+                                    @endif
                                     @if ($task->due_date)
                                         <p class="mt-1 text-[0.65rem] text-slate-500">
                                             Target: {{ $task->due_date->format('M j, Y') }}
@@ -276,6 +284,7 @@
                     🔒 Task titles and details are encrypted in storage — the same protection as your daily logs.
                     They are included in your email backup file and restored with it.
                     Missed daily tasks roll over automatically and keep a "rolled over from" trail.
+                    Yearly tasks still open when the year changes carry over into the new year automatically.
                 </p>
             </section>
         </div>

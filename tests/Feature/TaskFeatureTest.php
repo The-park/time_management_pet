@@ -238,6 +238,81 @@ class TaskFeatureTest extends TestCase
     }
 
     // ------------------------------------------------------------------
+    // Yearly carry-over across calendar years (2027-01-01 fix)
+    // ------------------------------------------------------------------
+
+    public function test_pending_yearly_task_from_previous_year_carries_over_and_stays_visible(): void
+    {
+        $user = $this->user();
+        $lastYear = (int) $this->today()->subYear()->year;
+
+        // Simulate a task added to last year's list while "today" is this year.
+        $task = $this->task($user, [
+            'kind' => DailyTask::KIND_YEARLY,
+            'year' => $lastYear,
+            'title' => 'Renew passport last year',
+            'due_date' => null,
+        ]);
+
+        $this->actingAs($user)
+            ->get('/tasks')
+            ->assertOk()
+            ->assertSee('Renew passport last year')
+            ->assertSee('Carried over from '.$lastYear);
+
+        $task->refresh();
+        $this->assertSame((int) $this->today()->year, $task->year);
+        $this->assertSame($lastYear, $task->carried_from_year);
+        $this->assertSame(1, $task->rollover_count);
+    }
+
+    public function test_completed_yearly_task_is_never_carried_over(): void
+    {
+        $user = $this->user();
+        $lastYear = (int) $this->today()->subYear()->year;
+
+        $task = $this->task($user, [
+            'kind' => DailyTask::KIND_YEARLY,
+            'year' => $lastYear,
+            'title' => 'Finished last year',
+            'status' => DailyTask::STATUS_COMPLETED,
+            'completed_at' => $this->today()->subYear(),
+            'due_date' => null,
+        ]);
+
+        $this->actingAs($user)->get('/tasks')->assertOk();
+
+        // Completed work stays on its original year forever — only pending
+        // tasks roll over.
+        $task->refresh();
+        $this->assertSame($lastYear, $task->year);
+        $this->assertNull($task->carried_from_year);
+        $this->assertSame(0, $task->rollover_count);
+    }
+
+    public function test_yearly_carry_over_is_idempotent_and_keeps_the_first_year(): void
+    {
+        $user = $this->user();
+        $lastYear = (int) $this->today()->subYear()->year;
+
+        $task = $this->task($user, [
+            'kind' => DailyTask::KIND_YEARLY,
+            'year' => $lastYear,
+            'title' => 'Renew insurance last year',
+            'due_date' => null,
+        ]);
+
+        // Two page loads = two sweeps; the second must be a no-op.
+        $this->actingAs($user)->get('/tasks')->assertOk();
+        $this->actingAs($user)->get('/tasks')->assertOk();
+
+        $task->refresh();
+        $this->assertSame((int) $this->today()->year, $task->year);
+        $this->assertSame($lastYear, $task->carried_from_year); // first year kept
+        $this->assertSame(1, $task->rollover_count);            // counted once
+    }
+
+    // ------------------------------------------------------------------
     // Backup export / restore (T7)
     // ------------------------------------------------------------------
 
@@ -254,7 +329,7 @@ class TaskFeatureTest extends TestCase
 
         $payload = app(DataExportService::class)->build($user);
 
-        $this->assertSame(6, $payload['meta']['schema_version']);
+        $this->assertSame(7, $payload['meta']['schema_version']);
         $this->assertSame(2, $payload['meta']['daily_tasks_count']);
         $this->assertCount(2, $payload['daily_tasks']);
 

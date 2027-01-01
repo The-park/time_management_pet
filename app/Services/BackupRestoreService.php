@@ -690,6 +690,11 @@ class BackupRestoreService
                 'rolled_from' => $this->parseDay($task['rolled_from'] ?? null),
                 'rollover_count' => min(65535, max(0, (int) ($task['rollover_count'] ?? 0))),
                 'year' => $candidate->year,
+                // Yearly carry-over trail (2027-01-01 fix). Older exports
+                // (schema < v7) have no key — restore them as null.
+                'carried_from_year' => isset($task['carried_from_year'])
+                    ? min(2100, max(2000, (int) $task['carried_from_year']))
+                    : null,
             ]);
             $this->preserveCreatedAt($new, $task['created_at'] ?? null);
 

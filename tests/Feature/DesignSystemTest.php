@@ -39,3 +39,17 @@ test('landing navigation register action is clearly visible', function () {
         ->toContain('background: var(--landing-surface);')
         ->toContain('color: var(--landing-accent);');
 });
+
+test('error pages use the shared design system and drop the legacy go-back button', function () {
+    // The shared error layout (403/404/419/500/503) used to keep the retired
+    // dark "scanlines" design, so an error during sign-in (e.g. 419 session
+    // expired) teleported users to an old page with a "Go back" button that
+    // bounced them into stale forms. 2027-01-01 fix: design-system rebuild.
+    $errors = file_get_contents(resource_path('views/errors/layout.blade.php'));
+
+    expect($errors)
+        ->toContain('app-shell guest-shell')
+        ->toContain('guest-card')
+        ->not->toContain('scanlines')
+        ->not->toContain('history.back()');
+});

@@ -9,12 +9,14 @@ use Illuminate\Http\Request;
 /**
  * Daily & Yearly to-do tasks (TASKS_FEATURE_TRACKER.md).
  *
- * `index` runs the idempotent rollover sweep first (so badges are fresh),
- * then splits the page into: pending daily queue (most-overdue first),
- * completed daily tasks grouped by completion day (T4), and the current
- * year's yearly list with its 10-item progress (T5). Complete / reopen /
- * delete act on either kind — route-model binding is tenant-scoped by the
- * model's BelongsToUser global scope, so other users' tasks 404.
+ * `index` runs the idempotent rollover sweep first (so badges are fresh
+ * AND pending yearly tasks from earlier years are carried into the current
+ * year — the 2026→2027 fix), then splits the page into: pending daily
+ * queue (most-overdue first), completed daily tasks grouped by completion
+ * day (T4), and the current year's yearly list with its progress (T5).
+ * Complete / reopen / delete act on either kind — route-model binding is
+ * tenant-scoped by the model's BelongsToUser global scope, so other
+ * users' tasks 404.
  */
 class TaskController extends Controller
 {
@@ -51,9 +53,19 @@ class TaskController extends Controller
             ->groupBy(fn (DailyTask $t) => $t->completed_at->format('Y-m-d'));
 
         $year = (int) $today->year;
+        // Current year's list PLUS any pending task still stamped with an
+        // earlier year — belt-and-braces on top of the carry-over sweep:
+        // a pending task must NEVER disappear just because the calendar
+        // year changed (the "2026 task invisible in 2027" bug). Completed
+        // tasks from earlier years stay on their own year's list.
         $yearly = DailyTask::query()
             ->yearly()
-            ->where('year', $year)
+            ->where(function ($query) use ($year) {
+                $query->where('year', $year)
+                    ->orWhere(fn ($q) => $q
+                        ->where('status', DailyTask::STATUS_PENDING)
+                        ->where('year', '<', $year));
+            })
             ->orderByRaw("CASE status WHEN 'pending' THEN 0 ELSE 1 END")
             ->orderBy('id')
             ->get();
